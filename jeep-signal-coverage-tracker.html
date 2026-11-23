@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2318">
+<title>Signal Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field instrument, terse, readable in sun and bumps
+   IDEA: a rally roadbook strip — route drawn and coloured by signal
+   PICTURE: the live route map, green/amber/red by coverage
+   COLOUR and TYPE: olive-black + sand, signal colours as accents; Barlow Condensed numerals
+   LAYOUT: status bar, big map, stat grid, controls, dead-zone log */
+:root{color-scheme:light dark;--bg:light-dark(#efe9da,#151a12);--panel:light-dark(#fffaf0,#20271b);--ink:light-dark(#1d2318,#ecead8);--mute:light-dark(#5f6352,#a3a790);--line:light-dark(#d6ceb8,#343c2c);--good:#16a34a;--weak:#e08a00;--none:#dc2626;--nofix:#7c7f72}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:760px;margin:0 auto;padding:12px}
+.num,h1,.big{font-family:"Barlow Condensed",system-ui,sans-serif}
+h1{font-size:22px;margin:0;letter-spacing:.2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.pill{font-size:13px;color:var(--mute)}
+.status{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--nofix);flex:none;box-shadow:0 0 0 6px color-mix(in srgb,currentColor 0%,transparent)}
+.big{font-size:40px;font-weight:700;line-height:1}
+.sub{font-size:14px;color:var(--mute)}
+.fig{position:relative;height:min(52vh,420px);margin:10px 0;border-radius:14px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{position:absolute;left:10px;bottom:8px;display:flex;gap:10px;font-size:13px;background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:8px}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-inline-end:4px;vertical-align:middle}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);padding:20px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.card b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:28px;line-height:1.05;white-space:nowrap}
+.card span{font-size:13px;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button,select{font:600 16px Barlow,system-ui,sans-serif;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--weak);outline-offset:2px}
+#go{background:var(--good);color:#fff;border:0;flex:1 1 140px;font-size:18px}
+#go.on{background:var(--none)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{flex:1 1 100px}
+h2{font-size:15px;margin:16px 0 6px;color:var(--mute);font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{padding:8px 10px;border-bottom:1px solid var(--line);font-size:15px}
+li time{font-family:"Barlow Condensed",sans-serif;font-size:17px;margin-inline-end:8px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+#warn{display:none;background:var(--none);color:#fff;padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:15px}
+#pocket{position:fixed;inset:0;background:#000;color:#555;display:none;place-items:center;text-align:center;z-index:9;font:600 20px "Barlow Condensed",sans-serif}
+#pocket .big{font-size:64px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:10;font-size:15px}
+@media(max-width:420px){.big{font-size:34px}.card b{font-size:24px}}
+@media(prefers-reduced-motion:no-preference){.dot.live{animation:p 1.6s infinite}@keyframes p{50%{transform:scale(.8)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Signal Tracker</h1><span class="pill" id="meta">Not recording</span></div>
+  <div id="warn"></div>
+  <div class="status">
+    <div class="dot" id="dot"></div>
+    <div><div class="big" id="state">Ready</div><div class="sub" id="detail">Tap Start, allow location, keep this screen open.</div></div>
+  </div>
+  <div class="fig" id="fig"><canvas id="map"></canvas>
+    <div class="empty" id="empty">Your route appears here, coloured by connection.</div>
+    <div class="legend"><span><i style="background:var(--good)"></i>Data</span><span><i style="background:var(--weak)"></i>Slow</span><span><i style="background:var(--none)"></i>None</span></div>
+  </div>
+  <div class="grid">
+    <div class="card"><b id="sCov">–</b><span>time with data</span></div>
+    <div class="card"><b id="sDist">–</b><span>km driven</span></div>
+    <div class="card"><b id="sDead">–</b><span>km without data</span></div>
+    <div class="card"><b id="sRtt">–</b><span>ping now</span></div>
+    <div class="card"><b id="sLong">–</b><span>longest dead zone</span></div>
+    <div class="card"><b id="sAcc">–</b><span>GPS accuracy</span></div>
+  </div>
+  <div class="ctl">
+    <button id="go">Start</button>
+    <select id="iv" aria-label="Check interval"><option value="5">Every 5 s</option><option value="10" selected>Every 10 s</option><option value="20">Every 20 s</option><option value="30">Every 30 s</option></select>
+    <button id="pk">Pocket mode</button>
+  </div>
+  <div class="row">
+    <button id="kml">Save KML</button><button id="gpx">Save GPX</button><button id="csv">Save CSV</button>
+  </div>
+  <h2>Dead zones</h2>
+  <ul id="log"><li class="sub">None yet.</li></ul>
+  <div class="row" style="margin-top:12px"><button id="clr">New trip (clear data)</button></div>
+  <p class="note">Everything stays on this phone. The only traffic is a tiny check to Google's connectivity endpoint (no location sent). Keep the screen on and this tab in front — phones pause GPS for background tabs. Data survives a reload.</p>
+</div>
+<div id="pocket"><div><div class="big" id="pState">–</div><div id="pSub"></div><div style="margin-top:30px;font-size:15px">Tap to exit</div></div></div>
+<div id="toast"></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='sigtrack_v1';
+const COL={good:'#16a34a',weak:'#e08a00',none:'#dc2626'};
+let S={pts:[],ev:[]};
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+let rec=false,watchId=null,lastPos=null,timer=null,busy=false,lock=null,clrArm=0;
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){warn('Storage full — export now.')}};
+const warn=m=>{const w=$('warn');w.textContent=m;w.style.display=m?'block':'none'};
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2500)};
+const hhmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const dur=ms=>{if(ms<60000)return Math.round(ms/1000)+' s';const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+'h '+(m%60)+'m'};
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r;const x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+
+async function probe(url){
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),5000),t0=performance.now();
+  try{await fetch(url+(url.includes('?')?'&':'?')+'_='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});return Math.round(performance.now()-t0)}
+  catch(e){return null}finally{clearTimeout(to)}
+}
+async function check(){
+  if(navigator.onLine===false)return {ok:false,rtt:null};
+  let r=await probe('https://www.gstatic.com/generate_204');
+  if(r==null)r=await probe('https://1.1.1.1/cdn-cgi/trace');
+  return {ok:r!=null,rtt:r};
+}
+const level=p=>!p.ok?'none':(p.rtt>1500?'weak':'good');
+
+async function sample(){
+  if(busy||!rec)return;busy=true;
+  const c=await check();
+  const cn=navigator.connection||{};
+  const fresh=lastPos&&(Date.now()-lastPos.timestamp<60000);
+  const p={t:Date.now(),ok:c.ok,rtt:c.rtt,lat:fresh?+lastPos.coords.latitude.toFixed(6):null,lon:fresh?+lastPos.coords.longitude.toFixed(6):null,acc:fresh?Math.round(lastPos.coords.accuracy):null,spd:fresh&&lastPos.coords.speed!=null?Math.round(lastPos.coords.speed*3.6):null,net:cn.effectiveType||'',dl:cn.downlink??''};
+  p.lv=level(p);
+  const prev=S.pts[S.pts.length-1];
+  if(prev&&prev.lv!=='none'&&p.lv==='none')S.ev.push({start:p.t,lat:p.lat,lon:p.lon,end:null});
+  if(prev&&prev.lv==='none'&&p.lv!=='none'){const e=S.ev[S.ev.length-1];if(e&&!e.end){e.end=p.t;e.elat=p.lat;e.elon=p.lon}if(navigator.vibrate)navigator.vibrate(200)}
+  if(!prev&&p.lv==='none')S.ev.push({start:p.t,lat:p.lat,lon:p.lon,end:null});
+  S.pts.push(p);save();busy=false;render();
+}
+
+function stats(){
+  const P=S.pts;let tGood=0,tAll=0,dist=0,dead=0,last=null;
+  for(let i=1;i<P.length;i++){const dt=Math.min(P[i].t-P[i-1].t,120000);tAll+=dt;if(P[i].lv!=='none')tGood+=dt}
+  for(const p of P){if(p.lat==null||p.acc>100)continue;if(last){const d=hav(last,p);if(d<5){dist+=d;if(p.lv==='none'||last.lv==='none')dead+=d}}last=p}
+  let longest=0;for(const e of S.ev)longest=Math.max(longest,(e.end||(rec?Date.now():e.start))-e.start);
+  return {cov:tAll?Math.round(100*tGood/tAll):null,dist,dead,longest};
+}
+
+function render(){
+  const P=S.pts,p=P[P.length-1],st=stats();
+  const L={good:['Data OK','Connected'],weak:['Slow data','Connected, slow response'],none:['No data','No connection']};
+  const dot=$('dot');
+  if(p){
+    const l=L[p.lv];$('state').textContent=l[0];
+    let since='';const openE=S.ev[S.ev.length-1];
+    if(p.lv==='none'&&openE&&!openE.end)since=' · '+dur(Date.now()-openE.start);
+    $('detail').textContent=l[1]+since+(p.net?' · '+p.net.toUpperCase():'')+(p.lat==null?' · waiting for GPS':'');
+    dot.style.background=COL[p.lv];
+    $('pState').textContent=l[0];$('pState').style.color=COL[p.lv];$('pSub').textContent=hhmm(p.t)+(since);
+  }
+  dot.classList.toggle('live',rec);
+  $('sCov').textContent=st.cov==null?'–':st.cov+'%';
+  $('sDist').textContent=st.dist.toFixed(1);
+  $('sDead').textContent=st.dead.toFixed(1);
+  $('sRtt').textContent=p?(p.ok?p.rtt+' ms':'—'):'–';
+  $('sLong').textContent=st.longest?dur(st.longest):'–';
+  $('sAcc').textContent=lastPos?Math.round(lastPos.coords.accuracy)+' m':'–';
+  $('meta').textContent=(rec?'Recording':'Paused')+' · '+P.length+' checks';
+  const ev=S.ev.slice().reverse();
+  $('log').innerHTML=ev.length?ev.map(e=>`<li><time>${hhmm(e.start)}</time>${e.end?'back at '+hhmm(e.end)+' · '+dur(e.end-e.start):'<b style="color:var(--none)">ongoing</b> · '+dur(Date.now()-e.start)}${e.lat!=null?` · <a href="https://maps.google.com/?q=${e.lat},${e.lon}" target="_blank" rel="noopener">map</a>`:''}</li>`).join(''):'<li class="sub">None yet.</li>';
+  draw();
+}
+
+const cv=$('map');
+function draw(){
+  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  cv.width=r.width*dpr;cv.height=r.height*dpr;
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,r.width,r.height);
+  const P=S.pts.filter(p=>p.lat!=null&&p.acc<=150);
+  $('empty').style.display=P.length?'none':'grid';
+  if(!P.length)return;
+  let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;
+  for(const p of P){a=Math.min(a,p.lat);b=Math.max(b,p.lat);c=Math.min(c,p.lon);d=Math.max(d,p.lon)}
+  const k=Math.cos((a+b)/2*Math.PI/180),pad=28,W=r.width-2*pad,H=r.height-2*pad-24;
+  const sx=Math.max((d-c)*k,0.002),sy=Math.max(b-a,0.002),sc=Math.min(W/sx,H/sy);
+  const ox=pad+(W-(d-c)*k*sc)/2,oy=pad+(H-(b-a)*sc)/2;
+  const X=p=>ox+(p.lon-c)*k*sc,Y=p=>oy+(b-p.lat)*sc;
+  g.lineCap='round';g.lineJoin='round';
+  for(let i=1;i<P.length;i++){
+    const q=P[i-1],p=P[i],gap=p.t-q.t>90000;
+    g.beginPath();g.moveTo(X(q),Y(q));g.lineTo(X(p),Y(p));
+    g.setLineDash(gap?[4,6]:[]);g.lineWidth=5;g.strokeStyle=COL[p.lv==='none'||q.lv==='none'?'none':p.lv];g.stroke();
+  }
+  g.setLineDash([]);
+  const s=P[0],e=P[P.length-1],ink=getComputedStyle(document.body).color;
+  g.fillStyle=ink;g.beginPath();g.arc(X(s),Y(s),5,0,7);g.fill();
+  g.fillStyle=COL[e.lv];g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(X(e),Y(e),8,0,7);g.fill();g.stroke();
+  // scale bar
+  const km=[0.1,0.2,0.5,1,2,5,10,20,50].find(v=>v*sc/111.32>60)||50,px=km*sc/111.32;
+  g.strokeStyle=ink;g.fillStyle=ink;g.lineWidth=2;g.beginPath();g.moveTo(r.width-pad-px,pad);g.lineTo(r.width-pad,pad);g.stroke();
+  g.font='600 13px Barlow,sans-serif';g.textAlign='right';g.fillText(km+' km',r.width-pad,pad+16);
+}
+new ResizeObserver(draw).observe($('fig'));
+
+async function wake(){try{if('wakeLock' in navigator&&rec&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();if(rec)sample()}else if(rec)warn('Tab was in the background — GPS may have paused. Keep this screen open.')});
+
+function start(){
+  if(!('geolocation' in navigator)){warn('This browser has no GPS access.');return}
+  rec=true;warn('');$('go').textContent='Stop';$('go').classList.add('on');
+  watchId=navigator.geolocation.watchPosition(p=>{lastPos=p;if($('warn').dataset.gps)warn(''),delete $('warn').dataset.gps;if(!S.pts.length)sample()},err=>{
+    $('warn').dataset.gps=1;warn(err.code===1?'Location blocked. Allow location for this site in browser settings, then tap Start again.':'Waiting for a GPS fix — keep the phone where it can see the sky.')
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  timer=setInterval(sample,+$('iv').value*1000);sample();wake();
+}
+function stop(){
+  rec=false;$('go').textContent='Start';$('go').classList.remove('on');
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);clearInterval(timer);
+  try{lock&&lock.release()}catch(e){}lock=null;render();
+}
+$('go').onclick=()=>rec?stop():start();
+$('iv').onchange=()=>{if(rec){clearInterval(timer);timer=setInterval(sample,+$('iv').value*1000)}};
+$('pk').onclick=()=>{$('pocket').style.display='grid'};
+$('pocket').onclick=()=>{$('pocket').style.display='none'};
+$('clr').onclick=()=>{
+  if(Date.now()-clrArm>4000){clrArm=Date.now();$('clr').textContent='Tap again to erase everything';setTimeout(()=>$('clr').textContent='New trip (clear data)',4000);return}
+  S={pts:[],ev:[]};save();$('clr').textContent='New trip (clear data)';render();toast('Cleared');
+};
+
+const stamp=()=>new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+async function out(name,mime,text){
+  const f=new File([text],name,{type:mime});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Saved '+name);
+}
+const pts=()=>S.pts.filter(p=>p.lat!=null);
+$('csv').onclick=()=>out(`signal-track-${stamp()}.csv`,'text/csv','time,lat,lon,accuracy_m,speed_kmh,status,ping_ms,net,downlink_mbps\n'+S.pts.map(p=>[new Date(p.t).toISOString(),p.lat??'',p.lon??'',p.acc??'',p.spd??'',p.lv,p.rtt??'',p.net,p.dl].join(',')).join('\n'));
+$('gpx').onclick=()=>out(`signal-track-${stamp()}.gpx`,'application/gpx+xml',`<?xml version="1.0"?>\n<gpx version="1.1" creator="Signal Tracker" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Signal track</name><trkseg>\n`+pts().map(p=>`<trkpt lat="${p.lat}" lon="${p.lon}"><time>${new Date(p.t).toISOString()}</time><desc>${p.lv}${p.rtt?' '+p.rtt+'ms':''}</desc></trkpt>`).join('\n')+`\n</trkseg></trk></gpx>`);
+$('kml').onclick=()=>{
+  const P=pts(),kc={good:'ff4aa316',weak:'ff008ae0',none:'ff2626dc'},runs=[];
+  for(let i=1;i<P.length;i++){const lv=P[i].lv==='none'||P[i-1].lv==='none'?'none':P[i].lv;const r=runs[runs.length-1];if(r&&r.lv===lv)r.c.push(P[i]);else runs.push({lv,c:[P[i-1],P[i]]})}
+  const lab={good:'Data',weak:'Slow data',none:'No data'};
+  const k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Signal track ${stamp()}</name>`+
+  Object.keys(kc).map(s=>`<Style id="${s}"><LineStyle><color>${kc[s]}</color><width>6</width></LineStyle></Style>`).join('')+
+  runs.map(r=>`<Placemark><name>${lab[r.lv]} ${hhmm(r.c[0].t)}–${hhmm(r.c[r.c.length-1].t)}</name><styleUrl>#${r.lv}</styleUrl><LineString><tessellate>1</tessellate><coordinates>${r.c.map(p=>p.lon+','+p.lat).join(' ')}</coordinates></LineString></Placemark>`).join('')+
+  S.ev.filter(e=>e.lat!=null).map(e=>`<Placemark><name>Lost data ${hhmm(e.start)}${e.end?' ('+dur(e.end-e.start)+')':''}</name><Point><coordinates>${e.lon},${e.lat}</coordinates></Point></Placemark>`).join('')+
+  `</Document></kml>`;
+  out(`signal-track-${stamp()}.kml`,'application/vnd.google-earth.kml+xml',k);
+};
+
+if(!window.isSecureContext)warn('Open this page from an https:// address — phones block GPS otherwise.');
+setInterval(()=>{if(rec)render()},30000);
+render();
+}
+</script>
+</body>
+</html>
