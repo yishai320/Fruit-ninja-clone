@@ -19,11 +19,11 @@
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 .four{--c2:#1b6fd8;--c3:#15893b}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;background:radial-gradient(120% 80% at 50% 30%,var(--room2),var(--room) 70%);color:var(--ink);font:16px/1.45 Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-#app{display:flex;flex-direction:column;height:100dvh;max-width:1180px;margin:0 auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:1180px;margin:0 auto;padding:0}
 header{display:flex;align-items:center;gap:8px;padding:8px 12px}
 header h1{font:400 clamp(18px,5.2vw,24px)/1 "DM Serif Display",Georgia,serif;margin:0;letter-spacing:.2px;white-space:nowrap}
 header h1 span{color:var(--gold)}
@@ -109,24 +109,23 @@ main{flex:1;display:flex;flex-direction:column;min-height:0}
 .recap li:first-child{border:0}
 .clinks{display:flex;gap:14px;margin-top:6px}
 .clinks button{background:none;border:0;padding:6px 0;color:var(--gold);font-size:14px;font-weight:600}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 60px);width:min(560px,calc(100% - 20px));transform:translateX(-50%);background:#08170f;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14.5px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:20;animation:tin .25s ease-out}
+.toast{position:fixed;left:50%;top:60px;width:min(560px,calc(100% - 20px));transform:translateX(-50%);background:#08170f;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14.5px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:20;animation:tin .25s ease-out}
 @keyframes tin{from{opacity:0;transform:translate(-50%,-12px)}}
 .lg{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:14.5px}
 /* actions */
 #actions{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #actions.one{grid-template-columns:minmax(0,1fr)}
 #actions.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.ab{height:54px;border-radius:14px;border:0;font-weight:700;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.ab{touch-action:none;-webkit-user-select:none;user-select:none;height:54px;border-radius:14px;border:0;font-weight:700;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;box-shadow:0 3px 0 rgba(0,0,0,.35)}
 .ab small{font-size:12px;font-weight:500;opacity:.85}
 .ab:active{transform:translateY(2px);box-shadow:none}
 .ab.fold{background:#3b4a42}.ab.call{background:#2f86c4}.ab.raise{background:var(--red)}.ab.deal{background:var(--gold);color:#1b1407}
 .ab:disabled{opacity:.45;cursor:default}
-.wait{width:100%;height:54px;display:grid;place-items:center;color:var(--mute);font-size:15px;border:1px dashed var(--line);border-radius:14px;background:none}
+.wait{touch-action:none;width:100%;height:54px;display:grid;place-items:center;color:var(--mute);font-size:15px;border:1px dashed var(--line);border-radius:14px;background:none}
 #table{position:absolute;inset:0}
 .felt{contain:strict}
 .ab.rec{outline:3px solid var(--gold);outline-offset:2px}
-#actions.arm .ab{animation:arm .25s ease-out}
-@keyframes arm{from{opacity:.45}}
+
 .rpanel{position:absolute;left:0;right:0;bottom:calc(100% + 8px);background:#0b1f14;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 -10px 30px rgba(0,0,0,.5);z-index:15}
 .pre{display:flex;flex-wrap:wrap;gap:6px}
 .pre button{flex:1 1 0;min-width:60px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);font-size:14px;font-weight:600}
@@ -195,7 +194,7 @@ dl.gl dt{font-weight:700;margin-top:10px}dl.gl dd{margin:2px 0 0;color:#dfe7e1}
  .s0{top:85%}
  .board{--w:clamp(48px,5.4vw,74px)}.s0 .hc{--w:clamp(56px,6vw,80px)}.hc{--w:clamp(30px,3.2vw,42px)}.seat{width:110px}
 }
-@media(max-width:899px){.stage{min-height:min(440px,58dvh)}#coach{max-height:32dvh;overflow-y:auto}}
+@media(max-width:899px){.stage{flex:1 1 0;min-height:270px}.dock{flex:none}#coach{max-height:34dvh;overflow-y:auto;overscroll-behavior:contain}}
 @media(max-width:430px){.ib.guide svg{display:none}.ib.guide{padding:0 14px}header{gap:6px;padding:8px 10px}}
 @media(max-height:700px) and (max-width:899px){.stage{min-height:350px}#coach{min-height:100px;padding:8px 10px}.hn b{font-size:18px}}
 </style>
@@ -669,7 +668,7 @@ function heroTurn(p){
 }
 function heroAct(a){
  if(!G.heroResolve)return;
- if(performance.now()-G.turnAt<250)return;
+ 
  if(!G.ci)G.ci=coachInfo(hero());
  const g=grade(a,G.ci);recordGrade(g);
  G.lastGrade=g;
@@ -792,7 +791,6 @@ function renderActions(){
  const fresh=setH(A,h)&&G.heroResolve&&!G.ui.raiseOpen;
  const rec=lvl()===3&&G.ci&&G.heroResolve?G.ci.rec:null;
  A.querySelectorAll('.ab[data-act]').forEach(b=>{const a=b.dataset.act;b.classList.toggle('rec',!!rec&&(a===rec||(a==='raise'&&rec==='bet')))});
- if(fresh&&performance.now()-G.turnAt<100){A.classList.add('arm');clearTimeout(G.armT);G.armT=setTimeout(()=>A.classList.remove('arm'),250)}
 }
 function renderHeader(){
  const xp=ST.hands+ST.good*3+ST.ok+ST.drill.right;
@@ -817,6 +815,21 @@ async function mainLoop(){
 function next(){clearTimeout(G.autoT);if(hero().chips<=0){if(G.auto){hero().chips=1000;ST.rebuys++}else return}if(G.nextResolve){const r=G.nextResolve;G.nextResolve=null;r()}}
 
 /* ================= events ================= */
+/* ===== reliable presses on the action bar =====
+   Acts on pointerup inside the pressed button (tolerates small finger movement that would cancel a click).
+   Ignores a press that started before this turn's buttons appeared, or within 120 ms of them appearing. */
+let PD=null,SUPPRESS=0;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#actions button');PD=b?{b,t:performance.now(),x:e.clientX,y:e.clientY}:null},true);
+document.addEventListener('pointerup',e=>{
+ const p=PD;PD=null;if(!p||!p.b.isConnected)return;
+ const r=p.b.getBoundingClientRect(),m=14;
+ if(e.clientX<r.left-m||e.clientX>r.right+m||e.clientY<r.top-m||e.clientY>r.bottom+m)return;
+ if(G.heroResolve&&p.t-(G.turnAt||0)<120)return;
+ SUPPRESS=performance.now()+600;
+ const ev=new MouseEvent('click',{bubbles:true,cancelable:true});p.b.dispatchEvent(ev);
+},true);
+document.addEventListener('click',e=>{if(e.isTrusted&&performance.now()<SUPPRESS&&e.target.closest&&e.target.closest('#actions')){e.stopPropagation();e.preventDefault()}},true);
+
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const act=b.dataset.act;
@@ -828,7 +841,7 @@ document.addEventListener('click',e=>{
   case 'fold':heroAct({type:'fold'});break;
   case 'check':heroAct({type:'check'});break;
   case 'call':heroAct({type:'call'});break;
-  case 'raise':{if(performance.now()-G.turnAt<250)break;const p=hero();const max=p.bet+p.chips,minTo=Math.min(G.currentBet+G.minRaise,max);if(minTo>=max){heroAct({type:'raise',to:max});break}G.ui.raiseOpen=true;G.ui.raiseTo=Math.min(max,Math.max(minTo,r5(G.street==='preflop'&&G.currentBet<=G.bb?G.bb*3:G.currentBet+(potTotal()+G.currentBet-p.bet)*.6)));renderActions();break}
+  case 'raise':{const p=hero();const max=p.bet+p.chips,minTo=Math.min(G.currentBet+G.minRaise,max);if(minTo>=max){heroAct({type:'raise',to:max});break}G.ui.raiseOpen=true;G.ui.raiseTo=Math.min(max,Math.max(minTo,r5(G.street==='preflop'&&G.currentBet<=G.bb?G.bb*3:G.currentBet+(potTotal()+G.currentBet-p.bet)*.6)));renderActions();break}
   case 'rcancel':G.ui.raiseOpen=false;renderActions();break;
   case 'rgo':heroAct({type:'raise',to:G.ui.raiseTo});break;
   case 'deal':snd('chip');if(G.phase==='idle')mainLoop();else next();break;
