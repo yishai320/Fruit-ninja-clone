@@ -12,14 +12,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Show Android SDK
+        run: echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/platforms" || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -34,7 +35,7 @@ jobs:
         if: always()
         run: |
           mkdir -p out
-          cp build-log.txt out/ || true
+          cp build-log.txt out/ || echo "no build log" > out/build-log.txt
           cp app/build/outputs/apk/sideload/app-sideload.apk out/holdem-coach.apk || true
           cp app/build/outputs/bundle/release/app-release.aab out/holdem-coach-unsigned.aab || true
           ls -la out
@@ -54,7 +55,7 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git checkout -q -b holdem-coach-builds
           git add .
-          git commit -q -m "Build ${GITHUB_SHA::7}"
+          git commit -q --allow-empty -m "Build ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" holdem-coach-builds
 
       - name: Fail if the build failed
