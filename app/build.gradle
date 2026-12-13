@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.yishai320.holdemcoach'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.yishai320.holdemcoach'
+        minSdk 24
+        targetSdk 36
+        // Raise versionCode by 1 for every upload to Google Play.
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Fixed key for the installable APK you share directly (not the private Google Play upload key).
+        sideload {
+            storeFile file('sideload.p12')
+            storePassword 'holdemcoach'
+            keyAlias 'sideload'
+            keyPassword 'holdemcoach'
+            storeType 'pkcs12'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        sideload {
+            initWith release
+            signingConfig signingConfigs.sideload
+            matchingFallbacks = ['release']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
