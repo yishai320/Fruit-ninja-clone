@@ -1,4 +1,4 @@
-name: Build Hold'em Coach
+name: Build Holdem Coach
 
 on:
   push:
@@ -7,6 +7,11 @@ on:
 
 permissions:
   contents: write
+
+env:
+  APP_SLUG: holdem-coach
+  APK_NAME: Hold-em-Coach.apk
+  AAB_NAME: Hold-em-Coach-unsigned.aab
 
 jobs:
   build:
@@ -19,6 +24,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # The runner already has the Android SDK. Do not add android-actions/setup-android (it failed here).
       - name: Show Android SDK
         run: echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/platforms" || true
 
@@ -36,27 +42,35 @@ jobs:
         run: |
           mkdir -p out
           cp build-log.txt out/ || echo "no build log" > out/build-log.txt
-          cp app/build/outputs/apk/sideload/app-sideload.apk out/holdem-coach.apk || true
-          cp app/build/outputs/bundle/release/app-release.aab out/holdem-coach-unsigned.aab || true
+          cp app/build/outputs/apk/sideload/app-sideload.apk "out/$APK_NAME" || true
+          cp app/build/outputs/bundle/release/app-release.aab "out/$AAB_NAME" || true
           ls -la out
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: holdem-coach-build
-          path: out/
-
-      - name: Publish outputs to the holdem-coach-builds branch
+      - name: Publish outputs to the builds branch
         if: always()
         run: |
           cd out
           git init -q
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git checkout -q -b holdem-coach-builds
+          git checkout -q -b "$APP_SLUG-builds"
           git add .
-          git commit -q --allow-empty -m "Build ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" holdem-coach-builds
+          git commit -q --allow-empty -m "Build ${GITHUB_SHA::7} (run $GITHUB_RUN_NUMBER)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$APP_SLUG-builds"
 
       - name: Fail if the build failed
         run: grep -q "GRADLE_EXIT=0" build-log.txt
+
+      # A permanent link that always downloads the newest APK:
+      # https://github.com/<owner>/<repo>/releases/download/<APP_SLUG>-latest/<APK_NAME>
+      - name: Update the permanent download link
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="$APP_SLUG-latest"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Holdem Coach (latest APK)" --notes "Newest build. Open the .apk on an Android phone to install." --target "$GITHUB_REF_NAME" --latest=false
+          fi
+          gh release upload "$TAG" "out/$APK_NAME" --clobber
+          gh release edit "$TAG" --notes "Version 1.$GITHUB_RUN_NUMBER, built from ${GITHUB_SHA::7}. Open the .apk on an Android phone to install."

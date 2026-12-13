@@ -1,10 +1,11 @@
 # Hold'em Coach for Android
 
-Learn Texas Hold'em against 4 bots with a live coach, a hand-rankings guide and practice drills. Play chips only, fully offline.
+An HTML game packaged as an offline Android app.
 
-- The game itself is `app/src/main/assets/index.html`.
-- Every push to `main` builds a test APK and a release bundle (`.aab`) with GitHub Actions. The files land on the `builds` branch and as a workflow artifact.
-- The release bundle is unsigned. Sign it with your upload key before uploading to Google Play.
-- `docs/privacy.html` is the privacy policy, served by GitHub Pages.
-
-Before each new Play upload, raise `versionCode` in `app/build.gradle` by 1.
+- The game itself: `app/src/main/assets/index.html`
+- Every push to the `holdem-coach-android` branch builds on GitHub Actions (free):
+  - installable APK, signed with the fixed sideload key in `app/sideload.p12`
+  - unsigned Google Play bundle (`.aab`), to be signed with the private upload key
+- Outputs land on the `holdem-coach-builds` branch, and the APK is also at the permanent link:
+  `https://github.com/<owner>/<repo>/releases/download/holdem-coach-latest/Hold-em-Coach.apk`
+- Version numbers rise automatically with each build.

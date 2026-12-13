@@ -15,7 +15,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 
-/** Hosts the Hold'em Coach game (assets/index.html) in a full-screen WebView. Works fully offline. */
+/** Hosts the game (assets/index.html) in a full-screen WebView. Works fully offline. */
 public class MainActivity extends Activity {
 
     private static final int ROOM = Color.parseColor("#0a2018");
@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
-    /** Back closes the guide, settings or raise panel first; otherwise the app goes to the background. */
+    /** Back calls window.appBack() in the game if it exists (return true = handled); otherwise the app goes to the background. */
     private void handleBack() {
         web.evaluateJavascript("(window.appBack && window.appBack()) ? 'y' : 'n'", value -> {
             if (value == null || !value.contains("y")) moveTaskToBack(true);

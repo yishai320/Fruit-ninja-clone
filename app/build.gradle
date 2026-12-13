@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// Version numbers come from the GitHub build counter, so every build is a newer version automatically.
+def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
 android {
     namespace 'io.github.yishai320.holdemcoach'
     compileSdk 36
@@ -10,18 +13,17 @@ android {
         applicationId 'io.github.yishai320.holdemcoach'
         minSdk 24
         targetSdk 36
-        // Raise versionCode by 1 for every upload to Google Play.
-        versionCode 1
-        versionName '1.0'
+        versionCode runNo + 0
+        versionName "1.${runNo}"
     }
 
     signingConfigs {
-        // Fixed key for the installable APK you share directly (not the private Google Play upload key).
+        // Fixed key for the installable APK shared directly (not the private Google Play upload key).
         sideload {
             storeFile file('sideload.p12')
-            storePassword 'holdemcoach'
+            storePassword 'sideload'
             keyAlias 'sideload'
-            keyPassword 'holdemcoach'
+            keyPassword 'sideload'
             storeType 'pkcs12'
         }
     }
