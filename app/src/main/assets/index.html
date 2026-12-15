@@ -674,18 +674,21 @@ function stonePillar(){const g=new THREE.Group();mk(GEO.cyl,MAT.stoneL,0.75,5,0.
 const fishGeo=(()=>{const g=new THREE.SphereGeometry(1,12,8);return g})();
 function fishMesh(){const g=new THREE.Group();const inner=new THREE.Group();g.add(inner);mk(fishGeo,MAT.fishGold,0.55,0.33,0.16,0,0,0,inner);const t=mk(GEO.cone,MAT.fishGold,0.28,0.4,0.1,0.62,0,0,inner);t.rotation.z=Math.PI/2;mk(GEO.sphLo,MAT.black,0.06,0.06,0.06,-0.32,0.08,0.13,inner);g.userData.inner=inner;return g}
 
-MAT.ice=LM('#d6efff',{flatShading:true,transparent:true,opacity:.92});MAT.iceD=LM('#9fd3f5',{flatShading:true});MAT.sealB=LM('#6f7782');MAT.sealL=LM('#a9b0b8');linAll({a:MAT.ice,b:MAT.iceD,c:MAT.sealB,d:MAT.sealL});
+MAT.ice=LM('#d6efff',{flatShading:true,transparent:true,opacity:.92});MAT.iceD=LM('#9fd3f5',{flatShading:true});MAT.iceDeep=LM('#2f86c8',{flatShading:true});MAT.iceMid=LM('#5aaee6',{flatShading:true});MAT.sealB=LM('#6f7782');MAT.sealL=LM('#a9b0b8');linAll({a:MAT.ice,b:MAT.iceD,c:MAT.sealB,d:MAT.sealL,e:MAT.iceDeep,f:MAT.iceMid});
 function iceSpikes(){const g=new THREE.Group();for(let k=0;k<5;k++){const h=rand(1.4,2.8);const c=mk(GEO.coneLo,k%2?MAT.ice:MAT.iceD,rand(.35,.55),h,rand(.35,.55),rand(-.6,.6),h/2,rand(-.5,.5),g);c.rotation.z=rand(-.25,.25)}return g}
-function iceBlock(){const g=new THREE.Group();const b=mk(GEO.box,MAT.ice,1.9,2.2,1.6,0,1.1,0,g);b.rotation.y=rand(-.2,.2);mk(GEO.box,MAT.snow,2.0,0.3,1.7,0,2.3,0,g);return g}
+function iceBlock(){const g=new THREE.Group();const b=mk(GEO.box,MAT.iceDeep,1.9,2.2,1.6,0,1.1,0,g);b.rotation.y=rand(-.2,.2);mk(GEO.box,MAT.snow,2.0,0.3,1.7,0,2.3,0,g);return g}
 function seal(){const g=new THREE.Group();const b=mk(GEO.sph,MAT.sealB,0.6,0.5,1.1,0,0.5,0,g);mk(GEO.sph,MAT.sealL,0.42,0.4,0.8,0,0.42,-0.15,g);mk(GEO.sph,MAT.sealB,0.42,0.4,0.42,0,0.85,-0.85,g);
   for(const sd of[-1,1]){mk(GEO.sph,MAT.black,0.07,0.08,0.05,sd*0.15,0.95,-1.22,g)}mk(GEO.sph,MAT.black,0.08,0.06,0.05,0,0.82,-1.27,g);for(const sd of[-1,1]){const f=mk(GEO.sph,MAT.sealB,0.12,0.08,0.35,sd*0.62,0.2,-0.3,g);f.rotation.y=sd*0.6}return g}
 function barMat(st){return st==='rock'||st==='stone'?MAT.stoneL:st==='roof'?MAT.brickL:st==='marble'?MAT.cab2:st==='ice'?MAT.ice:MAT.bark}
+const BAR_Y=new THREE.MeshBasicMaterial({color:'#ffd21f'}),BAR_K=new THREE.MeshBasicMaterial({color:'#141414'}),BAR_GLOW=new THREE.MeshBasicMaterial({color:'#ff3b2f',transparent:true,opacity:0.0,blending:THREE.AdditiveBlending,depthWrite:false});
 function addBar(i,softType){
-  i=i|0;const c=T[i],F=c.F;
-  if(c.k===K_LEDGE){const g=new THREE.Group();mk(GEO.box,barMat(c.st),2*F+0.4,0.85,0.9,0,0.43,0,g);mk(GEO.box,MAT.snow,2*F+0.5,0.12,1.0,0,0.9,0,g);
-    for(let k=-3;k<=3;k++)mk(GEO.box,k%2?HZ.stripe:MAT.black,0.5,0.86,0.92,k*F/3.5,0.43,0,g);g.userData.cast=1;placeAt(g,i,0,c.y);
-    obstacles.push({type:'bar',s:i,x:0,cx:0,gy:c.y,rx:F,rs:0.5,h:0.85,mesh:g,why:'Tripped over a barrier!',soft:true,full:true})}
-  else{const W=c.F+5.2;for(let x=-W;x<=W+0.01;x+=1.55)addObs(softType,i,x)}
+  i=i|0;const c=T[i],F=c.F,ledge=c.k===K_LEDGE,W=ledge?F+0.2:F+WALL_X-0.2,g=new THREE.Group(),seg=0.85;
+  let k=0;for(let x=-W;x<W-0.01;x+=seg,k++){const x2=Math.min(W,x+seg),y1=ledge?0:profY(F,x),y2=ledge?0:profY(F,x2),a=Math.atan2(y2-y1,x2-x),L=Math.hypot(x2-x,y2-y1),mx=(x+x2)/2,my=(y1+y2)/2;
+    const b=mk(GEO.box,k%2?BAR_Y:BAR_K,L+0.04,0.9,0.85,mx-Math.sin(a)*0.45,my+Math.cos(a)*0.45,0,g);b.rotation.z=a;
+    const gl=mk(GEO.box,BAR_GLOW,L+0.1,1.15,1.05,mx-Math.sin(a)*0.45,my+Math.cos(a)*0.45,0,g);gl.rotation.z=a}
+  for(const sd of[-1,1]){const px=sd*W,py=ledge?0:profY(F,px);mk(GEO.cylLo,BAR_K,0.09,2.6,0.09,px,py+1.3,0,g);const fl=mk(GEO.box,BAR_GLOW,0.9,0.55,0.05,px-sd*0.45,py+2.3,0,g);fl.material=new THREE.MeshBasicMaterial({color:'#ff3b2f'})}
+  g.userData.cast=1;placeAt(g,i,0,c.y);g.userData.bar=1;
+  obstacles.push({type:'bar',s:i,x:0,cx:0,gy:c.y,rx:W,rs:0.55,h:0.9,mesh:g,why:'Hit a barrier — jump it!',soft:true,full:true,prof:!ledge,F});
 }
 function addGate(i,hard,fishOn){
   i=i|0;const c=T[i],F=c.F,ledge=c.k===K_LEDGE,d=OBS[hard],W=ledge?F-0.35:F+5.2,step=2*d.rx+0.1,st=gen.stage||0,G=2*d.rx+(st<2?3.5:st<4?3.1:2.8);
@@ -713,7 +716,7 @@ const OBS={
   iceblock:{make:()=>iceBlock(),rx:0.95,rs:0.9,h:2.2,why:'Smashed into an ice block!'},
   crate:{make:()=>{const g=new THREE.Group();mk(GEO.box,MAT.wtower,1.3,1.0,1.3,0,0.5,0,g);mk(GEO.box,MAT.bark,1.36,0.12,1.36,0,0.95,0,g);return g},rx:0.75,rs:0.7,h:0.95,soft:1,why:'Smashed through a crate!'},
   crate2:{make:()=>{const g=new THREE.Group();mk(GEO.box,MAT.wtower,1.7,2.4,1.7,0,1.2,0,g);mk(GEO.box,MAT.bark,1.76,0.14,1.76,0,1.2,0,g);return g},rx:0.9,rs:0.85,h:2.4,why:'Hit a stack of crates!'},
-  chunk:{make:()=>smallRock(MAT.ice),rx:0.75,rs:0.65,h:0.8,soft:1,why:'Tripped on an ice chunk!'},
+  chunk:{make:()=>smallRock(MAT.iceMid),rx:0.75,rs:0.65,h:0.8,soft:1,why:'Tripped on an ice chunk!'},
 };
 function addObs(type,i,x){
   i=i|0;const d=OBS[type],c=T[i],gy=c.y+groundOff(c,x);const m=d.make();m.userData.cast=1;placeAt(m,i,x,gy);if(c.k!==K_LEDGE&&!d.move)m.rotation.z=Math.atan(profSlope(c.F,x))*0.8;
@@ -1324,7 +1327,7 @@ function stepPhysics(dt){
     const c=samp(P.s);
     if(c.k===K_TROUGH||c.k===K_TUNNEL){const xm=c.F+WALL_X;if(P.x>xm){P.x=xm;P.vx=Math.min(0,P.vx)}if(P.x<-xm){P.x=-xm;P.vx=Math.max(0,P.vx)}}
     const sPrevA=P.s;P.s+=P.v*dt;
-    for(const r of ramps){const e=r.s0+r.len;if(r.full&&sPrevA<e&&P.s>=e&&P.vy<6&&P.y<cyAt(e)+r.h+4.5){P.y=Math.max(P.y,cyAt(e)+r.h);launchRamp(r);break}}
+    for(const r of ramps){const e=r.s0+r.len;if(r.full&&sPrevA<e&&P.s>=e&&P.y<cyAt(e)+r.h+8){const vy0=P.vy;P.y=Math.max(P.y,cyAt(e)+r.h);launchRamp(r);P.vy=Math.max(P.vy,vy0);break}}
     if(P.flipT>=0){P.flipT+=dt*(P.slamPending?2.6:1);const u=Math.min(1,P.flipT/FLIP_D),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;P.pitch=P.flipBase+P.flipDir*e*TAU;
       if(u>0.3&&u<0.8&&Math.random()<0.6){const [x,y,z]=wpos();emit(x,y+0.5,z,rand(-2,2),rand(-1,2),rand(1,4),'#bff6ff',1,0.35,2)}
       if(u>=1){P.flipBase+=P.flipDir*TAU;P.pitch=P.flipBase;P.flipSeq.push(P.flipDir);const n=P.flipSeq.length;sound.flipTick(n);callout(P.flipSeq.map(d=>d>0?'↺':'↻').join(''),null,'#5ee0ff',true);if(P.flipQ.length&&!P.slamPending){P.flipDir=P.flipQ.shift();P.flipT=0}else{P.flipT=-1;if(P.slamPending){P.slamPending=false;P.vy=Math.min(P.vy,-21)}}}}
@@ -1339,7 +1342,7 @@ function stepPhysics(dt){
   // obstacles
   for(let i=0;i<obstacles.length;i++){const o=obstacles[i];const ds=P.s-o.s;if(ds<-3||ds>3)continue;
     if(o.dead)continue;
-    if(Math.abs(ds)<o.rs+0.55&&(o.full||Math.abs(P.x-o.cx)<o.rx+0.36)&&P.y-o.gy<o.h){if(god)continue;if(o.soft){stumble(o);continue}return crash(o.why)}
+    if(Math.abs(ds)<o.rs+0.55&&(o.full||Math.abs(P.x-o.cx)<o.rx+0.36)&&P.y-(o.prof?o.gy+profY(o.F,P.x):o.gy)<o.h){if(god)continue;if(o.soft){stumble(o);continue}return crash(o.why)}
     if(!o.nm&&!o.full&&ds>o.rs+0.55&&Math.abs(P.x-o.cx)<o.rx+1.4&&P.y-o.gy<o.h+0.6)nearMiss(o)}
   {const h=hazardHit();if(h&&!god)return crash(h.why)}
   for(let i=0;i<fishes.length;i++){const f=fishes[i];if(f.got)continue;const ds=P.s-f.s;if(ds<-2||ds>2)continue;
@@ -1481,6 +1484,7 @@ function syncVisuals(dt){
     const s=clamp(1-h*0.05,0.35,1);shadowM.scale.set(s,s,s);shadowM.material.opacity=clamp(1-h*0.08,0.15,1)}
   else shadowG.visible=false;
   // obstacles & fish animation
+  {const pl=0.22+0.2*Math.sin(tAnim*9);BAR_GLOW.opacity=pl}
   for(const o of obstacles){
     if(o.fly){o.fly.t+=dt;o.fly.vy-=G*dt;o.mesh.position.y+=o.fly.vy*dt;o.mesh.position.x+=o.fly.vx*dt;o.mesh.rotation.x+=dt*8;if(o.fly.t>1.2)o.mesh.visible=false;continue}
     if(o.x0!==undefined){const d=o.s-P.s;if(d<170&&d>-20){o.cx=o.x0+Math.sin(tAnim*o.w+o.ph)*o.amp;const gy=T[o.s].y+(o.kind===K_LEDGE?0:profY(o.F,o.cx));o.gy=gy;const bounce=Math.abs(Math.sin(tAnim*o.w*3))*0.5;
