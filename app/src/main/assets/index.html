@@ -499,7 +499,6 @@ function generateSegment(){
   if(sg.pop)sg.pop(sg);
   if(sg.swap)addMarker(sg.i0+(sg.swapAt||sg.len*0.55),()=>setBiome(sg.swap,true));
   if(sg.zone)addMarker(sg.i0+(sg.zoneAt||0),()=>zoneBanner(sg.zone));
-  if(sg.chase)addMarker(sg.i0+25,()=>startChase(sg.chase));
 }
 function addMarker(i,fn){markers.push({i,fn});markers.sort((a,b)=>a.i-b.i)}
 function gap(len,drop){seg({kind:K_GAP,len,drop,st:'dirt'})}
@@ -517,7 +516,8 @@ function planSavanna(intro){
   if(intro)seg({kind:K_TROUGH,len:110,F:1,st:'dirt',slope:0.07,pop:savDecor});else gap(16,5);
   const n=3+((Math.random()*3)|0);
   const chk=gen.stage>=1&&Math.random()<0.65?1+((Math.random()*(n-1))|0):-1;
-  for(let k=0;k<n;k++)seg({chase:k===chk?'rhino':null,kind:K_TROUGH,len:rand(140,230)|0,F:1,st:'dirt',slope:rand(0.1,0.16),setSlope:k===0&&!intro?0.32:null,hills:Math.random()<0.85?{a:rand(2.4,5.2),l:rand(48,88)}:null,wind:rand(0.06,0.24),wl:rand(150,280),wph:rand(0,200),pop:savPop,dens:rand(0.35,0.9),zone:k===0?'SAVANNA CANYON':null,zoneAt:4});
+  const hutAt=Math.random()<0.6?1+((Math.random()*(n-1))|0):-1;
+  for(let k=0;k<n;k++){if(k===hutAt)seg({kind:K_TROUGH,len:rand(70,90)|0,F:1,st:'dirt',slope:0.08,pop:s=>hallPop(s,'hut')});seg({kind:K_TROUGH,len:rand(140,230)|0,F:1,st:'dirt',slope:rand(0.1,0.16),setSlope:k===0&&!intro?0.32:null,hills:Math.random()<0.85?{a:rand(2.4,5.2),l:rand(48,88)}:null,wind:rand(0.06,0.24),wl:rand(150,280),wph:rand(0,200),pop:savPop,dens:rand(0.35,0.9),zone:k===0?'SAVANNA CANYON':null,zoneAt:4})}
   exitTunnel('earth','sand',rand(80,105)|0);
 }
 function planLava(intro){
@@ -538,7 +538,8 @@ function planArctic(intro){
   const c=gen.cycle;
   if(intro)seg({kind:K_TROUGH,len:110,F:2.2,st:'ice',slope:0.08,pop:arcticPop,noCourse:true});else gap(16,5);
   const n=2+((Math.random()*2)|0),chk=1+((Math.random()*(n-1))|0)*0;const ck=Math.random()<.6?'bear':'snowball';
-  for(let k=0;k<n;k++)seg({chase:(k===Math.min(1,n-1)||(n===1))?ck:null,kind:K_TROUGH,len:rand(170,230)|0,F:2.2,st:'ice',slope:rand(0.11,0.15),setSlope:k===0&&!intro?0.32:null,hills:Math.random()<0.7?{a:rand(2,4),l:rand(55,85)}:null,wind:rand(0.06,0.2),wl:rand(160,260),wph:rand(0,200),pop:arcticPop,ramp:k===n-1,zone:k===0?'ARCTIC ICE FLOES':null,zoneAt:4,dens:rand(0.4,0.9)});
+  const hallAt=Math.random()<0.65?1+((Math.random()*(n-1))|0):-1;
+  for(let k=0;k<n;k++){if(k===hallAt)seg({kind:K_TROUGH,len:rand(75,95)|0,F:2.2,st:'ice',slope:0.08,pop:s=>hallPop(s,'ice')});seg({kind:K_TROUGH,len:rand(170,230)|0,F:2.2,st:'ice',slope:rand(0.11,0.15),setSlope:k===0&&!intro?0.32:null,hills:Math.random()<0.7?{a:rand(2,4),l:rand(55,85)}:null,wind:rand(0.06,0.2),wl:rand(160,260),wph:rand(0,200),pop:arcticPop,ramp:k===n-1,zone:k===0?'ARCTIC ICE FLOES':null,zoneAt:4,dens:rand(0.4,0.9)})}
   gap(rand(22,26)|0,rand(6,10));
   const nF=Math.min(7,3+((Math.random()*3)|0)+Math.min(2,c));
   for(let k=0;k<nF;k++){const last=k===nF-1;
@@ -552,11 +553,12 @@ function planUrban(intro){
   const nB=Math.min(8,4+((Math.random()*3)|0)+Math.min(2,c)),kitchen=Math.random()<0.6;
   for(let k=0;k<nB;k++){
     const last=k===nB-1;
-    seg({chase:k===1&&gen.stage>=1&&Math.random()<0.55?'snowball':null,kind:K_LEDGE,len:rand(105,140)|0,F:Math.max(3.3,rand(3.9,4.6)-c*0.15),st:'roof',slope:rand(0.09,0.14),setSlope:k===0&&!intro?0.3:(k===0?null:0.3),pop:roofPop,ramp:!last||kitchen,zone:k===0?'ROOFTOP RUN':null,zoneAt:4,dens:rand(0.4,0.9)});
-    if(!last||kitchen)gap(rand(21,26)|0,rand(5,9));
+    const Fr=last&&kitchen?4.0:Math.max(3.3,rand(3.9,4.6)-c*0.15);
+    seg({endClear:last?45:0,kind:K_LEDGE,len:rand(105,140)|0,F:Fr,st:'roof',slope:rand(0.09,0.14),setSlope:k===0&&!intro?0.3:(k===0?null:0.3),pop:roofPop,ramp:!last,zone:k===0?'ROOFTOP RUN':null,zoneAt:4,dens:rand(0.4,0.9)});
+    if(!last)gap(rand(21,26)|0,rand(5,9));
   }
   if(kitchen){
-    seg({kind:K_LEDGE,len:112,F:3.4,st:'marble',slope:0.03,setSlope:0.25,pop:kitchenPop});
+    seg({kind:K_LEDGE,len:130,F:4.0,st:'marble',slope:0.03,pop:kitchenPop});
     gap(14,3);
     seg({kind:K_TROUGH,len:14,F:1,st:'porcelain',slope:0.75,setSlope:0.85,pop:toiletPop});
     seg({kind:K_TUNNEL,len:165,F:1,st:'pipe',slope:0.16,pop:pipePop,swap:gen.next,swapAt:115,ramp:true});
@@ -686,7 +688,7 @@ function addBar(i,softType){
   else{const W=c.F+5.2;for(let x=-W;x<=W+0.01;x+=1.55)addObs(softType,i,x)}
 }
 function addGate(i,hard,fishOn){
-  i=i|0;const c=T[i],F=c.F,ledge=c.k===K_LEDGE,d=OBS[hard],W=ledge?F-0.35:F+5.2,step=2*d.rx+0.1,G=2*d.rx+1.9;
+  i=i|0;const c=T[i],F=c.F,ledge=c.k===K_LEDGE,d=OBS[hard],W=ledge?F-0.35:F+5.2,step=2*d.rx+0.1,st=gen.stage||0,G=2*d.rx+(st<2?3.5:st<4?3.1:2.8);
   const gc=rand(-W+G/2,W-G/2);
   for(let x=-W;x<=W+0.01;x+=step){if(Math.abs(x-gc)<G/2)continue;addObs(hard,i,x)}
   if(fishOn)for(let k=1;k<=3;k++){const si=i-k*5;const cc=T[si];addFish(si,gc,cc.y+groundOff(cc,gc)+0.9)}
@@ -709,6 +711,8 @@ const OBS={
   icespike:{make:()=>iceSpikes(),rx:0.95,rs:0.8,h:2.6,why:'Impaled on ice spikes!'},
   seal:{make:()=>seal(),rx:0.95,rs:0.8,h:0.9,soft:1,why:'Bounced off a seal!'},
   iceblock:{make:()=>iceBlock(),rx:0.95,rs:0.9,h:2.2,why:'Smashed into an ice block!'},
+  crate:{make:()=>{const g=new THREE.Group();mk(GEO.box,MAT.wtower,1.3,1.0,1.3,0,0.5,0,g);mk(GEO.box,MAT.bark,1.36,0.12,1.36,0,0.95,0,g);return g},rx:0.75,rs:0.7,h:0.95,soft:1,why:'Smashed through a crate!'},
+  crate2:{make:()=>{const g=new THREE.Group();mk(GEO.box,MAT.wtower,1.7,2.4,1.7,0,1.2,0,g);mk(GEO.box,MAT.bark,1.76,0.14,1.76,0,1.2,0,g);return g},rx:0.9,rs:0.85,h:2.4,why:'Hit a stack of crates!'},
   chunk:{make:()=>smallRock(MAT.ice),rx:0.75,rs:0.65,h:0.8,soft:1,why:'Tripped on an ice chunk!'},
 };
 function addObs(type,i,x){
@@ -722,11 +726,12 @@ function fishLine(i,x,n){for(let k=0;k<n;k++){const s=(i+k*4.5)|0;if(s>=T.length
 function fishArc(i0,y0,vy,n){const v=31;for(let k=1;k<=n;k++){const t=k*0.13,s=i0+v*t;if(s>=T.length-2)break;addFish(s,0,y0+vy*t-0.5*G*t*t+0.9)}}
 
 /* ---------------- course (obstacles, fish, ramps) ---------------- */
+const gapFor=i=>Math.max(30,0.72*Math.min(62,42+(i-72)/260));
 function introduce(type,i,label){if(gen.seen[type])return;gen.seen[type]=1;addMarker(Math.max(0,i-140),()=>zoneBanner('NEW: '+label))}
 function runCourse(sg,opt){
   if(sg.noCourse)return;
   const c0=T[sg.i0],F=c0.F,ledge=c0.k===K_LEDGE,st=sg.stage||0;
-  let i=sg.i0+(st===0&&!gen.warmed?(gen.warmed=1,70):(opt.clear||30));const end=sg.i1-(sg.ramp?32:18);
+  let i=sg.i0+(st===0&&!gen.warmed?(gen.warmed=1,70):(opt.clear||30));const end=sg.i1-(sg.endClear||(sg.ramp?32:18));
   const dens=Math.min(1.55,1+st*0.13);let since=0;
   const lane=()=>ledge?rand(-(F-0.9),F-0.9):(F<2?(Math.random()<.5?-1:1)*rand(0,F+2.6):rand(-(F-0.4),F-0.4));
   const pB=st>=1&&opt.blades!==false?0.11+0.03*Math.min(st,4):0,pR=st>=2&&opt.roll?0.09+0.02*Math.min(st,4):0,pJ=st>=1&&opt.jet?0.1+0.03*Math.min(st,4):0;
@@ -740,17 +745,18 @@ function runCourse(sg,opt){
     r=Math.random();
     if(r<0.26){const x=lane();fishLine(i,clamp(x,-(F-0.5),F-0.5),6);i+=30;continue}
     r=Math.random();
+    if(opt.patrol&&st>=(opt.patrol==='bear'?0:1)&&Math.random()<0.16&&i+40<end){introduce('patrol'+opt.patrol,i,opt.patrol==='bear'?'POLAR BEAR — DODGE IT!':'RHINO — DODGE IT!');addPatrol(i|0,opt.patrol,st);i+=gapFor(i)+8;since++;continue}
     if(r<pB&&i+40<end){introduce('blade',i,'SWINGING BLADES');addPendulum(i|0,st);i+=46;since++;continue}
     if(r<pB+pR&&i+70<end){introduce('roll',i,'ROLLING '+(opt.roll==='boulder'?'BOULDERS':'SNOWBALLS'));addRoller(i|0,sg,opt.roll);i+=55;since++;continue}
     if(r<pB+pR+pJ&&i+30<end){introduce('jet'+opt.jet,i,opt.jet==='fire'?'FIRE JETS':'STEAM VENTS');addJet(i|0,opt.jet,st);i+=40;since++;continue}
     r=Math.random();const pGate=opt.gate?(st>=1?0.24:0.1):0,pBar=opt.bar?(st>=1?0.16:0.1):0;
     if(r<pGate){introduce('gate',i,'FIND THE GAP!');addGate(i,opt.gate,st<3);since++;
       if(st>=2&&opt.bar&&Math.random()<0.45&&i+24<end){addBar(i+20,opt.bar);i+=20}
-      i+=Math.max(30,0.7*(26+Math.min(20,(i-72)/260)));continue}
-    if(r<pGate+pBar){introduce('bar',i,'JUMP THE BARRIERS!');addBar(i,opt.bar);since++;i+=Math.max(28,0.65*(26+Math.min(20,(i-72)/260)));continue}
+      i+=gapFor(i);continue}
+    if(r<pGate+pBar){introduce('bar',i,'JUMP THE BARRIERS!');addBar(i,opt.bar);since++;i+=gapFor(i);continue}
     const type=pick(opt.types);const x=OBS[type].move?0:lane();addObs(type,i,x);since++;
-    if(st>=2&&Math.random()<0.2+Math.min(st,5)*0.06&&!OBS[type].move){const x2=x>0?x-rand(2.6,3.4):x+rand(2.6,3.4);if(Math.abs(x2)<(ledge?F-0.6:F+2.8))addObs(pick(opt.types.filter(t=>!OBS[t].move)),i,x2)}
-    i+=Math.max(0.62*(26+Math.min(20,(i-72)/260)),rand(28,42)/dens);
+    if(st>=2&&(!ledge||F>=4)&&Math.random()<0.15+Math.min(st,5)*0.05&&!OBS[type].move){const x2=x>0?x-rand(2.6,3.4):x+rand(2.6,3.4);if(Math.abs(x2)<(ledge?F-0.6:F+2.8))addObs(pick(opt.types.filter(t=>!OBS[t].move)),i,x2)}
+    i+=Math.max(gapFor(i),rand(30,44)/dens);
   }
 }
 /* ---------------- dynamic hazards: swinging blades, rollers, jets ---------------- */
@@ -791,10 +797,32 @@ function addJet(i,kind,st){
   const period=rand(2.1,2.8)/(1+Math.min(st,6)*0.04);
   hazards.push({type:'jet',s:i,kind,fl,period,on:1.0,ph:rand(0,period),w,gy:c.y,active:false,why:kind==='fire'?'Toasted by a fire jet!':'Blasted by a steam vent!'});
 }
+function addPatrol(i,kind,st){
+  const c=T[i],ledge=c.k===K_LEDGE,W=ledge?Math.max(0.5,c.F-0.9):c.F+3.2,m=makeChaser(kind);m.userData.cast=1;
+  const x=rand(-W,W);placeAt(m,i,x,c.y+groundOff(c,x));m.userData.sEnd=i+30;
+  hazards.push({type:'patrol',kind,s:i,x,W,dir:Math.random()<.5?-1:1,mesh:m,yaw:0,vx:0,mode:'patrol',tx:0,lt:0,
+    trk:3.0+0.35*Math.min(st,5),why:kind==='bear'?'Caught by the polar bear!':'Charged by the rhino!',roared:false});
+}
+function movePatrol(h,dt,d){
+  const c=samp(h.s),base=-Math.atan(dxAt(h.s));
+  const commitD=Math.max(14,P.v*0.42);
+  if(d>58||d<-4){h.mode='patrol';h.vx=h.dir*2.4;if(Math.abs(h.x)>h.W){h.dir=-Math.sign(h.x);h.x=Math.sign(h.x)*h.W}
+    h.yaw=lerp(h.yaw,h.dir>0?-Math.PI/2:Math.PI/2,1-Math.exp(-dt*5))}
+  else if(d>commitD&&h.mode!=='lunge'){h.mode='track';const want=clamp(P.x+P.vx*0.2,-h.W,h.W);h.vx=clamp((want-h.x)*2.5,-h.trk,h.trk);
+    h.yaw=lerp(h.yaw,Math.PI+Math.atan2(P.x-h.x,d)*0.9,1-Math.exp(-dt*6))}
+  else{if(h.mode!=='lunge'){h.mode='lunge';h.tx=clamp(P.x,-h.W,h.W);h.lt=0;if(state==='play'){sound.noiseHit('lowpass',260,0.6,0.45,0,90);sound.tone('sawtooth',110,60,0.5,0.18)}}
+    h.lt+=dt;h.vx=clamp((h.tx-h.x)*6,-5.5,5.5)*(h.lt<0.7?1:0.2);h.yaw=lerp(h.yaw,Math.PI+Math.atan2(h.tx-h.x,Math.max(2,d))*0.9,1-Math.exp(-dt*8))}
+  h.x=clamp(h.x+h.vx*dt,-h.W,h.W);
+  const m=h.mesh;m.position.set(cxAt(h.s)+h.x,cyAt(h.s)+groundOff(c,h.x),-h.s);m.rotation.y=base+h.yaw;
+  const ph=P.gameT*(h.mode==='patrol'?5:h.mode==='track'?8:13),legs=m.userData.legs;
+  legs.forEach((lg,k)=>{lg.rotation.x=Math.sin(ph+(k<2?0:Math.PI)+(k%2)*0.6)*(h.mode==='patrol'?0.45:0.8)});
+  const body=m.children[0];body.position.y=Math.abs(Math.sin(ph))*0.2;body.rotation.x=h.mode==='lunge'?lerp(body.rotation.x,-0.35,1-Math.exp(-dt*8)):lerp(body.rotation.x,0,1-Math.exp(-dt*5));
+}
 function moveHazards(dt){
   const t=P.gameT;
   for(const h of hazards){
     const d=h.s-P.s;if(d>180||d<-25)continue;
+    if(h.type==='patrol'){movePatrol(h,dt,d);continue}
     if(h.type==='blade'){const th=h.A*Math.sin(t*h.w+h.ph);h.piv.rotation.z=th;h.bx=h.L*Math.sin(th);h.by=h.H-h.L*Math.cos(th);
       const side=Math.sign(th);if(side!==h.lastSide){h.lastSide=side;if(d<45&&d>0&&state==='play')sound.noiseHit('bandpass',1800,0.25,0.18,0,500)}
       h.rim.material.color.setRGB(1,0.25+0.2*Math.sin(t*10),0.15)}
@@ -808,10 +836,11 @@ function moveHazards(dt){
 }
 function hazardHit(){
   for(const h of hazards){const ds=P.s-h.s;if(ds<-2||ds>3)continue;
+    if(h.type==='patrol'){const gy=cyAt(h.s)+groundOff(samp(h.s),h.x);if(Math.abs(ds)<1.7&&Math.abs(P.x-h.x)<1.25+0.36&&P.y-gy<2.6)return h;if(!h.nm&&ds>1.7&&Math.abs(P.x-h.x)<3.2)nearMiss(h);continue}
     if(h.type==='blade'){const dx=Math.abs(P.x-h.bx),dy=(h.gy+h.by)-(P.y+0.6);
-      if(Math.abs(ds)<1.0&&dx<1.7&&Math.abs(dy)<1.6)return h;
+      if(Math.abs(ds)<0.9&&dx<1.45&&Math.abs(dy)<1.5)return h;
       if(!h.nm&&ds>1&&dx<3)nearMiss(h)}
-    else if(h.type==='roll'){if(Math.abs(ds)<1.3&&Math.abs(P.x-h.x)<1.6&&P.y-(cyAt(h.s)+groundOff(samp(h.s),h.x))<2.2)return h;if(!h.nm&&ds>1.3&&Math.abs(P.x-h.x)<3.2)nearMiss(h)}
+    else if(h.type==='roll'){if(Math.abs(ds)<1.3&&Math.abs(P.x-h.x)<1.35&&P.y-(cyAt(h.s)+groundOff(samp(h.s),h.x))<2.2)return h;if(!h.nm&&ds>1.3&&Math.abs(P.x-h.x)<3.2)nearMiss(h)}
     else if(h.type==='jet'){if(h.active&&Math.abs(ds)<1.3&&P.y-h.gy<2.6)return h;if(!h.nm&&ds>1.3&&!h.active&&((P.gameT+h.ph)%h.period)<h.on+0.35)nearMiss(h)}
   }
   return null;
@@ -839,7 +868,7 @@ function savDecor(sg){
     if(Math.random()<0.25){const sd=Math.random()<.5?-1:1;const b=boulder(rand(.5,.9));placeAt(b,i,sd*(xm+rand(2,5)),T[i].y+WALL_T+1.4)}
   }
 }
-function savPop(sg){savDecor(sg);runCourse(sg,{types:['boulder','tumble','rock','tumble','boulder'],ramps:true,roll:'boulder',gate:'boulder',bar:'rock',clear:sg.setSlope?40:20})}
+function savPop(sg){savDecor(sg);runCourse(sg,{types:['boulder','tumble','rock','tumble','boulder'],ramps:true,roll:'boulder',patrol:'rhino',gate:'boulder',bar:'rock',clear:sg.setSlope?40:20})}
 function snowPop(sg){
   const F=T[sg.i0].F,xm=F+WALL_X;for(let i=sg.i0+5;i<sg.i1;i+=rand(10,20)|0){const sd=Math.random()<.5?-1:1,d=xm+rand(5,24),g=new THREE.Group();const r=mk(GEO.dodeca,MAT.rockG,rand(3,7),rand(4,10),rand(3,7),0,0,0,g);r.rotation.set(rand(0,3),rand(0,3),0);g.userData.cast=1;placeAt(g,i,sd*d,T[i].y+plainY(F,d))}grassField(sg,(sg.i1-sg.i0),['#c9b27a','#a89a6a','#e8eef8'],40);
   for(let i=sg.i0+2;i<sg.i1;i+=rand(5,10)|0)for(const sd of [-1,1]){
@@ -849,7 +878,7 @@ function snowPop(sg){
   for(let i=sg.i0+50;i<sg.i1-20;i+=rand(90,130)|0){
     const g=new THREE.Group();const w=xm+4;mk(GEO.box,MAT.stoneL,2,16,2,-w,5,0,g);mk(GEO.box,MAT.stoneL,2,16,2,w,5,0,g);mk(GEO.box,MAT.stoneL,2*w+3,2.2,2.6,0,13.4,0,g);mk(GEO.box,MAT.snow,2*w+3.2,0.5,2.8,0,14.7,0,g);mk(GEO.box,MAT.stoneL,2.4,1.6,2.8,0,12.4,0,g);placeAt(g,i,0,T[i].y);
   }
-  runCourse(sg,{types:['totem','lrock','snowball','totem'],ramps:true,roll:'snowball',gate:'totem',bar:'lrock',clear:20});
+  runCourse(sg,{types:['totem','lrock','snowball','totem'],ramps:true,roll:'snowball',patrol:'bear',gate:'totem',bar:'lrock',clear:20});
 }
 const basaltMat=LM('#ffffff',{map:TX.basalt,emissive:'#ffffff',emissiveMap:TX.basalt,emissiveIntensity:.5,side:THREE.DoubleSide});
 const riverMat=new THREE.MeshBasicMaterial({map:TX.lava,side:THREE.DoubleSide});
@@ -887,13 +916,42 @@ function arcticPop(sg){
     if(Math.random()<0.3){const d=xm+rand(3,12);const sp=iceSpikes();sp.scale.setScalar(rand(1.2,2.2));placeAt(sp,i,sd*d,T[i].y+plainY(F,d))}
   }
   for(let i=sg.i0+20;i<sg.i1;i+=rand(30,55)|0){const sd=Math.random()<.5?-1:1;const s2=seal();s2.scale.setScalar(1.3);placeAt(s2,i,sd*(xm+rand(4,10)),T[i].y+plainY(F,xm+7),rand(-1,1))}
-  runCourse(sg,{types:['icespike','seal','iceblock','chunk','seal'],ramps:true,roll:'snowball',gate:'iceblock',bar:'chunk',clear:sg.setSlope?40:20});
+  runCourse(sg,{types:['icespike','seal','iceblock','chunk','seal'],ramps:true,roll:'snowball',patrol:'bear',gate:'iceblock',bar:'chunk',clear:sg.setSlope?40:20});
 }
 function floePop(sg){
   profStrip(sg.i0-28,sg.i1+1,SEA,[seaMat]);
   for(let i=sg.i0;i<sg.i1;i+=rand(14,26)|0)for(const sd of[-1,1]){if(Math.random()<(sg.dens||0.6)){const b=iceberg();placeAt(b,i,sd*rand(18,140),T[i].y-5.5)}}
   for(let i=sg.i0+8;i<sg.i1;i+=rand(18,30)|0){const sd=Math.random()<.5?-1:1;const g=new THREE.Group();const r=mk(GEO.dodeca,MAT.ice,rand(2,4),rand(1,2),rand(2,4),0,-4.6,0,g);placeAt(g,i,sd*(T[i].F+rand(4,9)),T[i].y)}
-  runCourse(sg,{types:['seal','iceblock','icespike','chunk'],ramps:false,roll:'snowball',gate:'iceblock',bar:'chunk',clear:36});
+  runCourse(sg,{types:['seal','iceblock','icespike','chunk'],ramps:false,roll:'snowball',patrol:'bear',gate:'iceblock',bar:'chunk',clear:36});
+}
+TX.iceBrick=ctex(256,256,(x,w,h)=>{x.fillStyle='#bfe2f7';x.fillRect(0,0,w,h);for(let r=0;r<8;r++)for(let c=-1;c<5;c++){x.fillStyle=`hsl(200,${rand(50,70)}%,${rand(84,94)}%)`;x.fillRect(c*64+(r%2)*32+2,r*32+2,60,28)}});
+TX.thatch=ctex(256,256,(x,w,h)=>{x.fillStyle='#b8893f';x.fillRect(0,0,w,h);for(let i=0;i<1600;i++){x.strokeStyle=pick(['rgba(110,75,25,.5)','rgba(230,190,110,.5)','rgba(150,110,45,.45)']);x.lineWidth=rand(1,2);const px=rand(0,w),py=rand(0,h);x.beginPath();x.moveTo(px,py);x.lineTo(px+rand(-3,3),py+rand(12,26));x.stroke()}});
+TX.planks=ctex(256,256,(x,w,h)=>{x.fillStyle='#8a5b33';x.fillRect(0,0,w,h);for(let c=0;c<8;c++){x.fillStyle=`hsl(26,${rand(35,48)}%,${rand(30,42)}%)`;x.fillRect(0,c*32+1,w,30)}speckle(x,w,h,800,['rgba(0,0,0,.2)'],1,2)});
+for(const k of['iceBrick','thatch','planks'])TX[k].repeat.set(1/6,1/6);
+const HALL={ice:LM('#ffffff',{map:TX.iceBrick,side:THREE.DoubleSide}),thatch:LM('#ffffff',{map:TX.thatch,side:THREE.DoubleSide}),planks:LM('#ffffff',{map:TX.planks,side:THREE.DoubleSide})};
+
+function wallWithDoor(mat,W,H,doorW,doorH,round){const sh=new THREE.Shape();sh.moveTo(-W,-30);sh.lineTo(W,-30);sh.lineTo(W,H);sh.lineTo(-W,H);sh.lineTo(-W,-30);
+  const d=new THREE.Path();if(round){d.moveTo(-doorW,-1.2);d.lineTo(doorW,-1.2);d.lineTo(doorW,doorH-doorW);d.absarc(0,doorH-doorW,doorW,0,Math.PI,false);d.lineTo(-doorW,-1.2)}else{d.moveTo(-doorW,-1.2);d.lineTo(doorW,-1.2);d.lineTo(doorW,doorH);d.lineTo(-doorW,doorH);d.lineTo(-doorW,-1.2)}
+  sh.holes.push(d);return new THREE.Mesh(new THREE.ShapeGeometry(sh,16),mat)}
+function hallPop(sg,theme){
+  (gen.halls=gen.halls||[]).push(sg.i0);
+  const k0=sg.i0,k1=sg.i1,cy=T[k0].y,cx=T[k0].x,len=k1-k0,R=15,F=T[k0].F,dw=F+WALL_X+0.9;
+  const ice=theme==='ice',wm=ice?HALL.ice:HALL.planks,rm=ice?HALL.ice:HALL.thatch;
+  const props=new THREE.Group();props.userData.sEnd=k1+20;world.add(props);
+  const g=new THREE.Group();g.rotation.order='YXZ';g.position.set(cx,cy,-k0);g.rotation.y=-Math.atan((T[k1].x-cx)/len);g.rotation.x=Math.atan2(T[k1].y-cy,len);g.userData.sEnd=k1+20;world.add(g);
+  const H=ice?R:13;
+  const front=wallWithDoor(wm,R+1,H,dw,11.5,ice);front.position.set(0,0,0.5);g.add(front);
+  const back=wallWithDoor(wm,R+1,H,dw,11.5,ice);back.position.set(0,0,-len-0.5);g.add(back);
+  if(ice){const v=new THREE.Mesh(new THREE.CylinderGeometry(R,R,len+1,28,1,true,-Math.PI/2,Math.PI),rm);v.rotation.x=Math.PI/2;v.position.set(0,0,-len/2);g.add(v);
+    const arch=new THREE.Mesh(torusArc(dw+1.2,1.4,false),HALL.ice);arch.position.set(0,11.5-dw,1.5);g.add(arch)}
+  else{for(const sd of[-1,1]){const wl=mk(GEO.plane,wm,len,16,1,sd*R,5,-len/2,g);wl.rotation.y=Math.PI/2}
+    const rf=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,3,1,true),rm);rf.rotation.x=-Math.PI/2;rf.scale.set(R+2.5,len+3,8);rf.position.set(0,17,-len/2);g.add(rf);
+    for(const z of[0.6,-len-0.6]){const gab=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.4,3),HALL.planks);gab.rotation.x=-Math.PI/2;gab.scale.set(R+2.3,1,7.6);gab.position.set(0,17,z);g.add(gab)}}
+  for(let i=k0+10;i<k1-6;i+=14)for(const sd of[-1,1]){const c=T[i],px=F+WALL_X+rand(3.5,6),py=c.y+plainY(F,px);
+    if(ice){mk(GEO.box,MAT.ice,2,rand(2,4),2,c.x+sd*px,py+1,-i,props);mk(GEO.sph,MAT.lampG,0.4,0.4,0.4,c.x+sd*(R-1.5),c.y+8,-i,props)}
+    else{mk(GEO.box,MAT.cab2,3,1.6,2,c.x+sd*px,py+0.8,-i,props);mk(GEO.box,MAT.lamp,0.4,0.6,0.4,c.x+sd*(R-0.8),c.y+9,-i,props)}}
+  addMarker(k0,()=>zoneBanner(ice?'ICE HALL':'SAFARI LODGE'));addMarker(k0+7,()=>{front.visible=false});
+  runCourse(sg,{types:ice?['seal','chunk','iceblock']:['crate','crate','boulder'],ramps:false,gate:ice?'iceblock':'crate2',bar:ice?'chunk':'crate',clear:34,patrol:ice?'bear':null});
 }
 function roofPop(sg){
   const c=T[sg.i0],F=c.F;
@@ -962,9 +1020,9 @@ function kitchenPop(sg){
   const cx=T[k0].x;
   const plane=(mat,w,h,x,y,z,ry,rx)=>{const m=mk(GEO.plane,mat,w,h,1,x,y,z,room);m.rotation.set(rx||0,ry||0,0);return m};
   // facade with window opening
-  const fz=-(k0-0.6),wx=7.5,wy0=cy+0.4,wy1=cy+14;
-  plane(MAT.fbrick,60,80,cx-wx-30,cy-10,fz);plane(MAT.fbrick,60,80,cx+wx+30,cy-10,fz);
-  plane(MAT.fbrick,2*wx,wy0-(cy-50),cx,(wy0+cy-50)/2,fz);plane(MAT.fbrick,2*wx,30,cx,wy1+15,fz);
+  const fz=-(k0-0.6),wx=8.5,wy0=cy-0.9,wy1=cy+14;const facade=[];const fpl=(...a)=>{const m=plane(...a);facade.push(m);return m};
+  fpl(MAT.fbrick,60,80,cx-wx-30,cy-10,fz);fpl(MAT.fbrick,60,80,cx+wx+30,cy-10,fz);
+  fpl(MAT.fbrick,2*wx,wy0-(cy-50),cx,(wy0+cy-50)/2,fz);fpl(MAT.fbrick,2*wx,30,cx,wy1+15,fz);
   // frame + glass panes
   mk(GEO.box,MAT.frame,2*wx+1,0.6,0.6,cx,wy0,fz,room);mk(GEO.box,MAT.frame,2*wx+1,0.6,0.6,cx,wy1,fz,room);
   mk(GEO.box,MAT.frame,0.6,wy1-wy0,0.6,cx-wx,(wy0+wy1)/2,fz,room);mk(GEO.box,MAT.frame,0.6,wy1-wy0,0.6,cx+wx,(wy0+wy1)/2,fz,room);
@@ -972,7 +1030,7 @@ function kitchenPop(sg){
   const panes=[];for(const a of[-1,1])for(const b of[0,1]){panes.push(mk(GEO.plane,MAT.glass,wx-0.3,(wy1-wy0)/2-0.3,1,cx+a*wx/2,wy0+(b+0.5)*(wy1-wy0)/2,fz,room))}
   addMarker(k0-3,()=>{panes.concat(bars).forEach(p=>p.visible=false);sound.glass();shake=Math.max(shake,0.5);
     for(let k=0;k<70;k++)emit(cx+rand(-wx,wx),rand(wy0,wy1),fz,rand(-6,6),rand(-2,6),rand(-14,-4),'#d8f2ff',1,rand(.6,1.2),18);flashScreen(0.35)});
-  addMarker(k0,()=>zoneBanner('KITCHEN CHAOS'));
+  addMarker(k0,()=>zoneBanner('KITCHEN CHAOS'));addMarker(k0+6,()=>facade.forEach(m=>m.visible=false));
   // walls, floor, ceiling, back wall
   plane(MAT.tileW,len,ceil-fy,cx-14,(ceil+fy)/2,zc,Math.PI/2);plane(MAT.tileW,len,ceil-fy,cx+14,(ceil+fy)/2,zc,-Math.PI/2);
   plane(MAT.ceil,28,len,cx,ceil,zc,0,Math.PI/2);
@@ -984,8 +1042,8 @@ function kitchenPop(sg){
   mk(GEO.box,MAT.fridge,4,15,5,cx-11.5,fy+7.5,-(k0+40),room);mk(GEO.box,MAT.dark,0.1,6,0.3,cx-9.45,fy+9,-(k0+38),room);
   for(let s=k0+12;s<k1;s+=22){mk(GEO.cyl,MAT.dark,0.04,4,0.04,cx,ceil-2,-s,room);const l=mk(GEO.cone,MAT.cab,1.2,1.1,1.2,cx,ceil-4.4,-s,room);mk(GEO.sph,MAT.lamp,0.5,0.5,0.5,cx,ceil-5,-s,room)}
   // sink + counter items
-  for(let s=k0+30;s<k1-30;s+=rand(34,44)|0){const sx=F*0.45*(Math.random()<.5?-1:1);const sink=new THREE.Group();mk(GEO.box,MAT.chrome,2.2,0.08,2.8,0,0.03,0,sink);placeAt(sink,s,sx,T[s].y);addObs('faucet',s-2,sx)}
-  runCourse(sg,{types:['toaster','mug','fruit','mug','toaster'],ramps:false,jet:'steam',gate:'faucet',bar:'mug',clear:24});
+  for(let s=k0+60;s<k1-30;s+=rand(40,52)|0){const sx=F*0.45*(Math.random()<.5?-1:1);const sink=new THREE.Group();mk(GEO.box,MAT.chrome,2.2,0.08,2.8,0,0.03,0,sink);placeAt(sink,s,sx,T[s].y);addObs('faucet',s-2,sx)}
+  runCourse(sg,{types:['toaster','mug','fruit','mug','toaster'],ramps:false,jet:'steam',gate:'faucet',bar:'mug',clear:52});
 }
 function toiletPop(sg){
   const i=sg.i0+5,c=T[i],y=c.y;
@@ -1147,8 +1205,8 @@ const steerVal=()=>clamp((inp.r?1:0)-(inp.l?1:0)+inp.steerT,-1,1);
 const FLIP_D=0.6;
 function action(){actionUp()}
 function actionUp(){if(state!=='play')return;if(!P.air){ollie();return}requestFlip(1)}
-function actionDown(){if(state!=='play'||!P.air||P.slam)return;P.slam=true;P.flipQ=[];
-  if(P.flipT>=0){P.slamPending=true}else{P.vy=Math.min(P.vy,-36)}
+function actionDown(){if(state!=='play'||!P.air||P.slam)return;if(!groundAt(P.s+P.v*0.25,P.x).has||!groundAt(P.s,P.x).has)return;P.slam=true;P.flipQ=[];
+  if(P.flipT>=0){P.slamPending=true}else{P.vy=Math.min(P.vy,-21)}
   sound.tone('sawtooth',420,120,0.18,0.08);const [x,y,z]=wpos();burst(x,y+0.6,z,'#ffffff',10,5,0.3,0)}
 function actionTap(){if(state==='play'&&!P.air)ollie()}
 function airTimeLeft(){let y=P.y,vy=P.vy,s2=P.s;for(let t=0;t<3;t+=1/60){vy-=G/60;y+=vy/60;s2+=P.v/60;const g=groundAt(s2,P.x);if(g.has&&y<=g.y)return t;if(y<cyAt(s2)-16)return 3}return 3}
@@ -1247,6 +1305,7 @@ function stepPhysics(dt){
     else{ax=steer*64-P.vx*(ledge?7:5.5)-grav*1.05;
       for(const r of ramps){if(r.full&&P.s>r.s0-40&&P.s<r.s0+r.len){ax+=-P.x*3.5-P.vx*1.5;break}}}
     if(c.k===K_TUNNEL&&samp(P.s+30).k!==K_TUNNEL){ax+=-P.x*5-P.vx*2}
+    {const nx=samp(P.s+28);if(c.k!==K_LEDGE&&nx.k===K_LEDGE){const lim=nx.F-0.6;if(inp.tgt!==null)inp.tgt=clamp(inp.tgt,-lim,lim);if(Math.abs(P.x)>lim)ax+=-(P.x-Math.sign(P.x)*lim)*14-P.vx*3}}
     P.vx+=ax*dt;P.x+=P.vx*dt;
     if(!ledge){const xm=c.F+WALL_X;if(P.x>xm){P.x=xm;if(P.vx>0)P.vx=0}else if(P.x<-xm){P.x=-xm;if(P.vx<0)P.vx=0}}
     P.s+=P.v*dt;
@@ -1266,9 +1325,9 @@ function stepPhysics(dt){
     if(c.k===K_TROUGH||c.k===K_TUNNEL){const xm=c.F+WALL_X;if(P.x>xm){P.x=xm;P.vx=Math.min(0,P.vx)}if(P.x<-xm){P.x=-xm;P.vx=Math.max(0,P.vx)}}
     const sPrevA=P.s;P.s+=P.v*dt;
     for(const r of ramps){const e=r.s0+r.len;if(r.full&&sPrevA<e&&P.s>=e&&P.vy<6&&P.y<cyAt(e)+r.h+4.5){P.y=Math.max(P.y,cyAt(e)+r.h);launchRamp(r);break}}
-    if(P.flipT>=0){P.flipT+=dt*(P.slamPending?4.5:1);const u=Math.min(1,P.flipT/FLIP_D),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;P.pitch=P.flipBase+P.flipDir*e*TAU;
+    if(P.flipT>=0){P.flipT+=dt*(P.slamPending?2.6:1);const u=Math.min(1,P.flipT/FLIP_D),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;P.pitch=P.flipBase+P.flipDir*e*TAU;
       if(u>0.3&&u<0.8&&Math.random()<0.6){const [x,y,z]=wpos();emit(x,y+0.5,z,rand(-2,2),rand(-1,2),rand(1,4),'#bff6ff',1,0.35,2)}
-      if(u>=1){P.flipBase+=P.flipDir*TAU;P.pitch=P.flipBase;P.flipSeq.push(P.flipDir);const n=P.flipSeq.length;sound.flipTick(n);callout(P.flipSeq.map(d=>d>0?'↺':'↻').join(''),null,'#5ee0ff',true);if(P.flipQ.length&&!P.slamPending){P.flipDir=P.flipQ.shift();P.flipT=0}else{P.flipT=-1;if(P.slamPending){P.slamPending=false;P.vy=Math.min(P.vy,-36)}}}}
+      if(u>=1){P.flipBase+=P.flipDir*TAU;P.pitch=P.flipBase;P.flipSeq.push(P.flipDir);const n=P.flipSeq.length;sound.flipTick(n);callout(P.flipSeq.map(d=>d>0?'↺':'↻').join(''),null,'#5ee0ff',true);if(P.flipQ.length&&!P.slamPending){P.flipDir=P.flipQ.shift();P.flipT=0}else{P.flipT=-1;if(P.slamPending){P.slamPending=false;P.vy=Math.min(P.vy,-21)}}}}
     const g=groundAt(P.s,P.x);
     if(g.has&&P.y<=g.y){
       if(P.y>g.y-1.7)land(g);
@@ -1280,7 +1339,7 @@ function stepPhysics(dt){
   // obstacles
   for(let i=0;i<obstacles.length;i++){const o=obstacles[i];const ds=P.s-o.s;if(ds<-3||ds>3)continue;
     if(o.dead)continue;
-    if(Math.abs(ds)<o.rs+0.55&&(o.full||Math.abs(P.x-o.cx)<o.rx+0.5)&&P.y-o.gy<o.h){if(god)continue;if(o.soft){stumble(o);continue}return crash(o.why)}
+    if(Math.abs(ds)<o.rs+0.55&&(o.full||Math.abs(P.x-o.cx)<o.rx+0.36)&&P.y-o.gy<o.h){if(god)continue;if(o.soft){stumble(o);continue}return crash(o.why)}
     if(!o.nm&&!o.full&&ds>o.rs+0.55&&Math.abs(P.x-o.cx)<o.rx+1.4&&P.y-o.gy<o.h+0.6)nearMiss(o)}
   {const h=hazardHit();if(h&&!god)return crash(h.why)}
   for(let i=0;i<fishes.length;i++){const f=fishes[i];if(f.got)continue;const ds=P.s-f.s;if(ds<-2||ds>2)continue;
@@ -1559,7 +1618,7 @@ newRun();refreshMenuBest();requestAnimationFrame(frame);
 // test hooks (harmless in normal play)
 window.appBack=()=>{if(state==='play'){togglePause();return true}if(state==='paused'){togglePause();return true}if(state==='over'){toMenu();return true}return false};
 window.__sled={P,get T(){return T},get state(){return state},set god(v){god=v},start:startGame,update,syncVisuals,updateCamera,themeStep,render:()=>renderer.render(scene,camera),
-  get obstacles(){return obstacles},get biome(){return curBiome},inp,gameOver,freeze(){state='paused'},thaw(){state='play';last=performance.now()},camera,action,actionUp,actionDown,get hazards(){return hazards},get chaser(){return chaser},startChase,hud:()=>updateHUD(),backdrop:()=>placeBackdrop()};
+  get obstacles(){return obstacles},get biome(){return curBiome},inp,gameOver,freeze(){state='paused'},thaw(){state='play';last=performance.now()},camera,action,actionUp,actionDown,get hazards(){return hazards},get chaser(){return chaser},get halls(){return gen.halls||[]},startChase,hud:()=>updateHUD(),backdrop:()=>placeBackdrop()};
 </script>
 </body>
 </html>
