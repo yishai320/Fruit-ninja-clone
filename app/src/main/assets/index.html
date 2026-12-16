@@ -117,7 +117,7 @@ function resize(){
   cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); cx.setTransform(DPR,0,0,DPR,0,0);
   F=H>W?Math.min(W*1.1,H*0.55):Math.min(H*1.05,W*0.6); VX=W/2; VY=H>W?H*0.46:H*0.44;
 }
-addEventListener('resize',()=>{resize();if(typeof touches!=='undefined'){touches.clear();stickId=null;}if(typeof refreshMenu==='function'&&G.state==='menu')refreshMenu();}); resize();
+addEventListener('resize',()=>{resize();G.pdrawn=false;if(typeof touches!=='undefined'){touches.clear();stickId=null;}if(typeof refreshMenu==='function'&&G.state==='menu')refreshMenu();}); resize();
 
 /* ---------- storage ---------- */
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -136,7 +136,11 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const mixc=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 const scl=(c,k)=>[Math.min(255,c[0]*k),Math.min(255,c[1]*k),Math.min(255,c[2]*k)];
-const css=(c,a)=>'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+(a==null?1:clamp(a,0,1).toFixed(3))+')';
+const CSS=new Map();
+function css(c,a){
+  const r=c[0]|0,g=c[1]|0,b=c[2]|0,al=a==null?100:Math.round(clamp(a,0,1)*100),k=((r*256+g)*256+b)*101+al;
+  let v=CSS.get(k);if(v===undefined){if(CSS.size>8000)CSS.clear();v='rgba('+r+','+g+','+b+','+(al/100)+')';CSS.set(k,v);}return v;
+}
 function wrapA(a){a%=TAU;if(a>Math.PI)a-=TAU;else if(a<-Math.PI)a+=TAU;return a;}
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
@@ -161,7 +165,7 @@ const PAD=[255,140,0];
 /* ---------- game state ---------- */
 const G={state:'menu',mode:'classic',dist:0,speed:0,pA:0,av:0,boost:0,bm:0,slow:1,t:0,time:60,inv:0,
   objs:[],parts:[],spawnZ:0,lastSafe:0,shake:0,flash:0,flashC:[255,255,255],dead:false,deadT:0,deadWhy:'',
-  twist:0,ribbon:0,fold:0,cvx:0,cvy:0,phase:0,camY:0,pal:PAL[0],bonus:0,sc:0,boostT:0,smashed:0,lastTick:99,cs:0};
+  twist:0,ribbon:0,fold:0,cvx:0,cvy:0,phase:0,camY:0,pal:PAL[0],bonus:0,sc:0,boostT:0,smashed:0,lastTick:99,cs:0,sf:1,pdrawn:false};
 
 function baseSpeed(){return G.mode==='survival'?19+Math.min(32,G.dist*0.009):15+Math.min(30,G.dist*0.0065);}
 function diff(){return G.mode==='survival'?Math.min(1,0.3+G.dist/3000):Math.min(1,G.dist/4200);}
@@ -360,7 +364,8 @@ cv.addEventListener('pointerdown',e=>{initAudio();if(G.state!=='play')return;e.p
   if(m==='sides')touches.set(e.pointerId,e.clientX<W/2?-1:1);
   else if(m==='stick'&&stickId===null){stickId=e.pointerId;stickX0=stickX=e.clientX;stickY0=e.clientY;try{cv.setPointerCapture(e.pointerId);}catch(_){}}
 });
-cv.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickX=e.clientX;});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;stickX=e.clientX;
+  const R=stickR();if(stickX-stickX0>R)stickX0=stickX-R;else if(stickX0-stickX>R)stickX0=stickX+R;}); // reversing responds at once
 function stickVal(){if(stickId===null)return 0;let v=(stickX-stickX0)/stickR();if(Math.abs(v)<0.1)return 0;v-=Math.sign(v)*0.1;return clamp(v/0.9,-1,1);}
 const tUp=e=>{touches.delete(e.pointerId);if(e.pointerId===stickId)stickId=null;};
 ['pointerup','pointercancel','pointerleave'].forEach(n=>cv.addEventListener(n,tUp));
@@ -523,15 +528,23 @@ function updateWorld(dt){
   const amp=0.001+0.00035*Math.min(p,6);
   G.cvx+=(amp*Math.sin(G.dist/170)-G.cvx)*Math.min(1,dt*2);
   G.cvy+=(amp*0.7*Math.sin(G.dist/230+2)-G.cvy)*Math.min(1,dt*2);
-  G.camY=(G.fold<=1?lerp(-rPoly(G.pA),-AP,G.fold):-AP)+CAMH+0.35*clamp(G.fold-1,0,1);
+  // steady camera height (following the 12-sided floor made the view jolt at every lane line)
+  G.camY=(G.fold<=1?lerp(-FLR,-AP,G.fold):-AP)+shipH();
+  G.sf=G.fold<=0.001?1:G.fold<1?clamp(1-G.fold/0.3,0,1):0;  // seam lane fades out as the tunnel opens
+  if(G.state==='play')for(const k of STREAKS){k.p+=dt*(0.7+G.speed/45);if(k.p>1){k.p-=1;k.a=rnd(0,TAU);}}
   G.shake=Math.max(0,G.shake-dt*1.6);G.flash=Math.max(0,G.flash-dt*1.8);
   for(const q of G.parts){q.life-=dt;q.a+=q.va*dt;q.r=clamp(q.r+q.vr*dt,0.05,1.05);q.vr*=Math.pow(0.3,dt);q.z+=q.vz*dt;}
   G.parts=G.parts.filter(q=>q.life>0);
 }
+const FLR=AP+0.005,shipH=()=>CAMH+0.35*clamp(G.fold-1,0,1);
+const STREAKS=[];for(let i=0;i<18;i++)STREAKS.push({a:rnd(0,TAU),p:i/18});
 function attract(dt){G.dist+=13*dt;G.pA=(G.pA+0.22*dt)%TAU;}
 
 /* ---------- rendering ---------- */
 const MAXR=100,RX=new Float32Array(MAXR*L),RY=new Float32Array(MAXR*L),RZ=new Float32Array(MAXR),RI=new Int32Array(MAXR);
+// projection results come from a ring of reused arrays: no garbage per frame
+const PN=8192,P3P=[],PJP=[];for(let i=0;i<PN;i++){P3P.push([0,0,0]);PJP.push([0,0]);}
+let p3i=0,pji=0;
 function p3(a,r,dz){
   const aa=a+G.twist*dz,u=G.fold;let x=r*Math.sin(aa),y=-r*Math.cos(aa);
   if(u>0.001){
@@ -539,79 +552,100 @@ function p3(a,r,dz){
     if(u<=1){x=lerp(x,fx,u);y=lerp(y,fy,u);}
     else{const t=u-1,RO=1.8,R=RO+h,ow=wa*0.99/RO;x=lerp(fx,R*Math.sin(ow),t);y=lerp(fy,-AP-RO+R*Math.cos(ow),t);}
   }
-  return [x+G.cvx*dz*dz,y+G.cvy*dz*dz-G.camY,dz];
+  const o=P3P[p3i];p3i=(p3i+1)%PN;o[0]=x+G.cvx*dz*dz;o[1]=y+G.cvy*dz*dz-G.camY;o[2]=dz;return o;
 }
-// when the tunnel is unfolding it splits open along the seam opposite the player
-function seamA(a0,a1,dz){if(G.fold<0.02)return false;const w0=wrapA(a0+G.twist*dz),w1=wrapA(a1+G.twist*dz);return Math.abs(w1-w0)>Math.PI;}
+// when the tunnel opens it splits along the seam opposite the player; things on the seam fade out
+function seamAlpha(a0,a1,dz){if(G.fold<=0.001)return 1;const w0=wrapA(a0+G.twist*dz),w1=wrapA(a1+G.twist*dz);return Math.abs(w1-w0)>Math.PI?G.sf:1;}
 // on the outside of the tube, the far side is hidden behind it
 const outside=()=>G.fold>1.02;
 function surfVis(a,dz){if(!outside())return true;const P=p3(a,rPoly(a+G.pA),dz),Q=p3(a,rPoly(a+G.pA)-0.1,dz);return -(P[0]*(Q[0]-P[0])+P[1]*(Q[1]-P[1])+P[2]*(Q[2]-P[2]))>0;}
-function pj(p){const s=F/p[2];return [VX+p[0]*s,VY-p[1]*s];}
+function pj(p){const s=F/p[2],o=PJP[pji];pji=(pji+1)%PN;o[0]=VX+p[0]*s;o[1]=VY-p[1]*s;return o;}
 function pt(a,r,dz){return pj(p3(a,r,dz));}
 
-const SW=new Float32Array(MAXR*L),SV=new Uint8Array(MAXR*L);
+const SW=new Float32Array(MAXR*L),SV=new Uint8Array(MAXR*L),SEAMQ=[];
 function drawTunnel(pal,pulse){
   let n=0;const d=G.dist;
   RZ[n]=NEAR;RI[n]=0;n++;
   let z=(Math.floor((d+NEAR)/SEG)+1)*SEG;
   while(z-d<FAR&&n<MAXR){RZ[n]=z-d;RI[n]=Math.round(z/SEG);n++;z+=SEG;}
+  const out=outside();
   for(let j=0;j<n;j++){
     const dz=RZ[j];
-    const out=outside();
-    for(let k=0;k<L;k++){const a=(k+0.5)*DA-G.pA,P=p3(a,1,dz),q=pj(P);RX[j*L+k]=q[0];RY[j*L+k]=q[1];SW[j*L+k]=wrapA(a+G.twist*dz);
-      if(out){const Q=p3(a,0.9,dz);SV[j*L+k]=-(P[0]*(Q[0]-P[0])+P[1]*(Q[1]-P[1])+P[2]*(Q[2]-P[2]))>0?1:0;}else SV[j*L+k]=1;}
+    for(let k=0;k<L;k++){const a=(k+0.5)*DA-G.pA,P=p3(a,1,dz),Px=P[0],Py=P[1],Pz=P[2],q=pj(P);RX[j*L+k]=q[0];RY[j*L+k]=q[1];SW[j*L+k]=wrapA(a+G.twist*dz);
+      if(out){const Q=p3(a,0.9,dz);SV[j*L+k]=-(Px*(Q[0]-Px)+Py*(Q[1]-Py)+Pz*(Q[2]-Pz))>0?1:0;}else SV[j*L+k]=1;}
   }
-  const open=G.fold>0.02,seam=(j,v1,v2)=>(open&&Math.abs(SW[j*L+v2]-SW[j*L+v1])>Math.PI)||!SV[j*L+v1]||!SV[j*L+v2];
-  const rb=G.ribbon,ins=rb*0.2;
-  // panels
+  const op=G.fold>0.001,sf=G.sf;
+  const seam=(j,v1,v2)=>op&&Math.abs(SW[j*L+v2]-SW[j*L+v1])>Math.PI;     // lane split by the opening
+  const jump=(j,k)=>op&&j>0&&Math.abs(SW[j*L+k]-SW[(j-1)*L+k])>Math.PI;   // a line would cross the whole screen
+  const hid=(j,k)=>!SV[j*L+k];
+  const rb=G.ribbon,ins=rb*0.2,lp=0.85+0.15*pulse;
+  const quad=(j,v1,v2)=>{const i0=j*L,i1=(j+1)*L,ax=RX[i0+v1],ay=RY[i0+v1],bx=RX[i0+v2],by=RY[i0+v2],cx1=RX[i1+v2],cy1=RY[i1+v2],dx=RX[i1+v1],dy=RY[i1+v1];
+    cx.moveTo(lerp(ax,bx,ins),lerp(ay,by,ins));cx.lineTo(lerp(bx,ax,ins),lerp(by,ay,ins));
+    cx.lineTo(lerp(cx1,dx,ins),lerp(cy1,dy,ins));cx.lineTo(lerp(dx,cx1,ins),lerp(dy,cy1,ins));cx.closePath();};
+  // panels, far to near
   for(let j=n-2;j>=0;j--){
     const f=fog((RZ[j]+RZ[j+1])*0.5);if(f<=0.01)continue;const m=RI[j+1];
     for(let pass=0;pass<2;pass++){
-      cx.beginPath();
+      cx.beginPath();SEAMQ.length=0;
       for(let k=0;k<L;k++){
         if(((k+m)&1)!==pass)continue;
-        const v1=md(k-1),v2=k,i0=j*L,i1=(j+1)*L;
-        if(seam(j,v1,v2)||seam(j+1,v1,v2))continue;
-        const ax=RX[i0+v1],ay=RY[i0+v1],bx=RX[i0+v2],by=RY[i0+v2],cx1=RX[i1+v2],cy1=RY[i1+v2],dx=RX[i1+v1],dy=RY[i1+v1];
-        cx.moveTo(lerp(ax,bx,ins),lerp(ay,by,ins));cx.lineTo(lerp(bx,ax,ins),lerp(by,ay,ins));
-        cx.lineTo(lerp(cx1,dx,ins),lerp(cy1,dy,ins));cx.lineTo(lerp(dx,cx1,ins),lerp(dy,cy1,ins));cx.closePath();
+        const v1=md(k-1),v2=k;
+        if(hid(j,v1)||hid(j,v2)||hid(j+1,v1)||hid(j+1,v2))continue;
+        if(seam(j,v1,v2)||seam(j+1,v1,v2)){if(sf>0.02)SEAMQ.push(k);continue;}
+        quad(j,v1,v2);
       }
-      cx.fillStyle=css(pal.panel,f*(pass?0.22:0.5)*(0.85+0.15*pulse));cx.fill();
+      const al=f*(pass?0.22:0.5)*(0.93+0.07*pulse);
+      cx.fillStyle=css(pal.panel,al);cx.fill();
+      if(SEAMQ.length){cx.beginPath();for(const k of SEAMQ)quad(j,md(k-1),k);cx.fillStyle=css(pal.panel,al*sf);cx.fill();}
     }
   }
-  // lines in depth bands
+  // lines, grouped in depth bands that move with the world (no brightness steps)
   const BAND=6;
-  for(let j0=Math.floor((n-2)/BAND)*BAND;j0>=0;j0-=BAND){
-    const j1=Math.min(n-1,j0+BAND),f=fog(RZ[j0]);if(f<=0.01)continue;
-    const lw=Math.max(0.7,2.6*(1-RZ[j0]/FAR));
-    cx.lineWidth=lw;
-    if(rb<0.98){
-      cx.beginPath();
-      for(let k=0;k<L;k++){let pen=false;for(let j=j0;j<=j1;j++){if(!SV[j*L+k]){pen=false;continue;}pen?cx.lineTo(RX[j*L+k],RY[j*L+k]):cx.moveTo(RX[j*L+k],RY[j*L+k]);pen=true;}}
-      cx.strokeStyle=css(pal.line,f*(1-rb)*(0.7+0.3*pulse));cx.stroke();
-    }
-    if(rb>0.02){
-      cx.beginPath();
-      for(let k=0;k<L;k++){
-        const v1=md(k-1),v2=k;if(seam(j0,v1,v2)||seam(j1,v1,v2))continue;
-        for(let side=0;side<2;side++){
-          const a=side?v2:v1,b=side?v1:v2;
-          for(let j=j0;j<=j1;j++){const x=lerp(RX[j*L+a],RX[j*L+b],ins),y=lerp(RY[j*L+a],RY[j*L+b],ins);j===j0?cx.moveTo(x,y):cx.lineTo(x,y);}
-        }
+  let sb=n-2;
+  while(sb>=0){
+    const key=Math.floor(RI[sb+1]/BAND);let sa=sb;
+    while(sa>0&&Math.floor(RI[sa]/BAND)===key)sa--;
+    const dzb=(key*BAND-1)*SEG-d,f=fog(Math.max(0,dzb));
+    if(f>0.01){
+      const lw=clamp(2.6*(1-dzb/FAR),0.7,2.6);cx.lineWidth=lw;
+      if(rb<0.98){ // lengthwise lines
+        cx.beginPath();
+        for(let k=0;k<L;k++){let pen=false;for(let j=sa;j<=sb+1;j++){
+          if(hid(j,k)){pen=false;continue;}
+          if(pen&&!jump(j,k))cx.lineTo(RX[j*L+k],RY[j*L+k]);else cx.moveTo(RX[j*L+k],RY[j*L+k]);pen=true;}}
+        cx.strokeStyle=css(pal.line,f*(1-rb)*lp);cx.stroke();
       }
-      cx.strokeStyle=css(pal.line,f*rb*(0.7+0.3*pulse));cx.stroke();
+      if(rb>0.02){ // ribbon edges
+        cx.beginPath();
+        for(let k=0;k<L;k++){
+          const v1=md(k-1),v2=k;
+          for(let side=0;side<2;side++){
+            const a=side?v2:v1,b=side?v1:v2;let pen=false;
+            for(let j=sa;j<=sb+1;j++){
+              if(hid(j,v1)||hid(j,v2)||seam(j,v1,v2)){pen=false;continue;}
+              const x=lerp(RX[j*L+a],RX[j*L+b],ins),y=lerp(RY[j*L+a],RY[j*L+b],ins);
+              if(pen&&!jump(j,a)&&!jump(j,b))cx.lineTo(x,y);else cx.moveTo(x,y);pen=true;
+            }
+          }
+        }
+        cx.strokeStyle=css(pal.line,f*rb*lp);cx.stroke();
+      }
+      if(rb<0.98){ // rings
+        cx.beginPath();SEAMQ.length=0;
+        for(let j=sa+1;j<=sb+1;j++)for(let k=0;k<L;k++){const k2=(k+1)%L;if(hid(j,k)||hid(j,k2))continue;
+          if(seam(j,k,k2)){if(sf>0.02)SEAMQ.push(j*L+k);continue;}
+          cx.moveTo(RX[j*L+k],RY[j*L+k]);cx.lineTo(RX[j*L+k2],RY[j*L+k2]);}
+        cx.lineWidth=lw*0.6;const al=f*0.45*(1-rb);cx.strokeStyle=css(pal.line,al);cx.stroke();
+        if(SEAMQ.length){cx.beginPath();for(const q of SEAMQ){const j=Math.floor(q/L),k=q%L,k2=(k+1)%L;cx.moveTo(RX[j*L+k],RY[j*L+k]);cx.lineTo(RX[j*L+k2],RY[j*L+k2]);}
+          cx.strokeStyle=css(pal.line,al*sf);cx.stroke();}
+      }
     }
-    if(rb<0.98){
-      cx.beginPath();
-      for(let j=j0;j<j1;j++){if(j===0)continue;
-        for(let k=0;k<L;k++){const k2=(k+1)%L;if(seam(j,k,k2))continue;cx.moveTo(RX[j*L+k],RY[j*L+k]);cx.lineTo(RX[j*L+k2],RY[j*L+k2]);}}
-      cx.lineWidth=lw*0.6;cx.strokeStyle=css(pal.line,f*0.45*(1-rb));cx.stroke();
-    }
+    sb=sa-1;
   }
 }
 function surfQuad(wa0,wa1,dz0,dz1,lift){
   const r0=rPoly(wa0)*lift,r1=rPoly(wa1)*lift,a0=wa0-G.pA,a1=wa1-G.pA;
-  if(seamA(a0,a1,dz0)||seamA(a0,a1,dz1)||!surfVis((a0+a1)/2,dz0)||!surfVis((a0+a1)/2,dz1))return;
+  if(seamAlpha(a0,a1,dz0)<0.5||seamAlpha(a0,a1,dz1)<0.5||!surfVis((a0+a1)/2,dz0)||!surfVis((a0+a1)/2,dz1))return;
   const A=pt(a0,r0,dz0),B=pt(a1,r1,dz0),C=pt(a1,r1,dz1),D=pt(a0,r0,dz1);
   cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1]);cx.lineTo(C[0],C[1]);cx.lineTo(D[0],D[1]);cx.closePath();
 }
@@ -634,7 +668,7 @@ function drawPads(pulse){
     if(o.t!==1||o.got)continue;
     const dz0=o.z-G.dist;if(dz0+o.len<NEAR||dz0>FAR)continue;
     const f=fog(dz0),ca=angOf(o);
-    if(seamA(ca-o.w-G.pA,ca+o.w-G.pA,Math.max(NEAR,dz0))||seamA(ca-o.w-G.pA,ca+o.w-G.pA,dz0+o.len)||!surfVis(ca-G.pA,Math.max(NEAR,dz0)))continue;
+    if(seamAlpha(ca-o.w-G.pA,ca+o.w-G.pA,Math.max(NEAR,dz0))<0.5||seamAlpha(ca-o.w-G.pA,ca+o.w-G.pA,dz0+o.len)<0.5||!surfVis(ca-G.pA,Math.max(NEAR,dz0)))continue;
     cx.beginPath();surfQuad(ca-o.w,ca+o.w,Math.max(NEAR,dz0),dz0+o.len,0.996);cx.fillStyle=css(PAD,0.25*f);cx.fill();
     cx.beginPath();
     for(let c=0;c<2;c++){
@@ -651,30 +685,43 @@ function face(pts,fill,stroke){
   cx.beginPath();for(let i=0;i<pts.length;i++){const p=pj(pts[i]);i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]);}cx.closePath();
   cx.fillStyle=fill;cx.fill();cx.strokeStyle=stroke;cx.stroke();
 }
+// a face is visible if its outward normal (cross product, pointed away from the cube's centre) faces the camera
+function faceVis(q,C){
+  const A=q[0],B=q[1],D=q[3];
+  const ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=D[0]-A[0],vy=D[1]-A[1],vz=D[2]-A[2];
+  let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  const mx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,my=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4,mz=(q[0][2]+q[1][2]+q[2][2]+q[3][2])/4;
+  if(nx*(mx-C[0])+ny*(my-C[1])+nz*(mz-C[2])<0){nx=-nx;ny=-ny;nz=-nz;}
+  return -(mx*nx+my*ny+mz*nz)>0;
+}
+const BC=[0,0,0];
 function drawBlock(o,pal,boostGlow){
   let dz0=o.z-G.dist;const dz1=dz0+o.len;if(dz1<=NEAR+0.02||dz0>=FAR)return;if(dz0<NEAR)dz0=NEAR;
   const ca=angOf(o),wa0=ca-o.w,wa1=ca+o.w,r0=rPoly(wa0),r1=rPoly(wa1),a0=wa0-G.pA,a1=wa1-G.pA,h0=r0-BH,h1=r1-BH;
-  if(seamA(a0,a1,dz0)||seamA(a0,a1,dz1))return;
+  const sa=Math.min(seamAlpha(a0,a1,dz0),seamAlpha(a0,a1,dz1));if(sa<0.02)return;
   const b00=p3(a0,r0,dz0),b10=p3(a1,r1,dz0),b01=p3(a0,r0,dz1),b11=p3(a1,r1,dz1);
   const t00=p3(a0,h0,dz0),t10=p3(a1,h1,dz0),t01=p3(a0,h0,dz1),t11=p3(a1,h1,dz1);
+  BC[0]=(b00[0]+b10[0]+b01[0]+b11[0]+t00[0]+t10[0]+t01[0]+t11[0])/8;
+  BC[1]=(b00[1]+b10[1]+b01[1]+b11[1]+t00[1]+t10[1]+t01[1]+t11[1])/8;
+  BC[2]=(dz0+dz1)/2;
+  const top=[t00,t10,t11,t01],topVis=faceVis(top,BC);
+  if(outside()&&!topVis)return;
   const f=fog((dz0+dz1)/2),bc=pal.blocks[o.ci||0],bg=pal.bg;
   const near=boostGlow*clamp(1-dz0/25,0,1);
-  const edge=css(mixc(bg,mixc(mixc(bc,[255,255,255],0.35),PAD,near),f));
+  const edge=css(mixc(bg,mixc(mixc(bc,[255,255,255],0.35),PAD,near),f)),sideC=css(mixc(bg,scl(bc,0.3),f));
   cx.lineWidth=Math.max(0.8,2.2*(1-dz0/FAR));
-  const n0x=b00[0]-b10[0],n0y=b00[1]-b10[1];
-  if(-(b00[0]*n0x+b00[1]*n0y)>0)face([b00,b01,t01,t00],css(mixc(bg,scl(bc,0.3),f)),edge);
-  if((b10[0]*n0x+b10[1]*n0y)>0)face([b10,b11,t11,t10],css(mixc(bg,scl(bc,0.3),f)),edge);
-  const bmx=(b00[0]+b10[0]+b01[0]+b11[0])/4,bmy=(b00[1]+b10[1]+b01[1]+b11[1])/4,bmz=(b00[2]+b10[2]+b01[2]+b11[2])/4;
-  const tmx=(t00[0]+t10[0]+t01[0]+t11[0])/4,tmy=(t00[1]+t10[1]+t01[1]+t11[1])/4,tmz=(t00[2]+t10[2]+t01[2]+t11[2])/4;
-  const nx=tmx-bmx,ny=tmy-bmy,nz=tmz-bmz,topVis=-(tmx*nx+tmy*ny+tmz*nz)>0;
-  if(outside()&&!topVis)return;
-  if(topVis)face([t00,t10,t11,t01],css(mixc(bg,scl(bc,0.55),f)),edge);
+  if(sa<1)cx.globalAlpha=sa;
+  const s0=[b00,b01,t01,t00],s1=[b10,b11,t11,t10];
+  if(faceVis(s0,BC))face(s0,sideC,edge);
+  if(faceVis(s1,BC))face(s1,sideC,edge);
+  if(topVis)face(top,css(mixc(bg,scl(bc,0.55),f)),edge);
   face([b00,b10,t10,t00],css(mixc(bg,scl(bc,0.82),f)),edge);
+  cx.globalAlpha=1;
 }
 const CUBE=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],CSH=[0.55,0.55,0.9,0.9,0.72,0.72];
 function drawRoller(o,pal){
   const zc=zOf(o),dz=zc-G.dist;if(dz<NEAR+o.s+0.05||dz>FAR)return;
-  const ac=angOf(o)-G.pA;if(seamA(ac-0.2,ac+0.2,dz)||!surfVis(ac,dz))return;
+  const ac=angOf(o)-G.pA;if(seamAlpha(ac-0.2,ac+0.2,dz)<0.5||!surfVis(ac,dz))return;
   const el=o.act?G.t-o.t0:0,Q=Math.PI/2;
   const thZ=o.vz*el/(2*o.s)*Q,thA=o.om*el/(2*o.s)*Q;
   const m=(((Math.abs(thZ)+Math.abs(thA))%Q)+Q)%Q,hc=o.s*Math.SQRT2*Math.cos(m-Q/2);
@@ -717,19 +764,19 @@ function drawParts(){
   }
 }
 function drawShip(pal,pulse){
-  const p=pt(0,rPoly(G.pA),PZ),w=F*0.15,h=w*0.42,t=performance.now()/1000;
-  cx.save();cx.translate(p[0],p[1]-h*0.35);cx.rotate(-clamp(G.av+(G.dragAV||0),-6,6)*0.075);
-  // shadow
+  // fixed on screen (camera height is steady), banks into the turn
+  const hc=shipH(),sc=F/PZ,px=VX+G.cvx*PZ*PZ*sc,py=VY-(G.cvy*PZ*PZ-hc)*sc;
+  const w=F*0.15,h=w*0.42,t=performance.now()/1000;
+  cx.save();cx.translate(px,py-h*0.35);cx.rotate(clamp(G.av,-6,6)*0.075);
   cx.fillStyle='rgba(0,0,0,0.45)';cx.beginPath();cx.ellipse(0,h*0.35,w*0.45,h*0.18,0,0,TAU);cx.fill();
   const hov=Math.sin(t*9)*h*0.04;cx.translate(0,hov-h*0.1);
-  // flame
-  const boosted=G.boost>=0.5,fl=boosted?1+G.bm*0.6:0.6;
-  cx.fillStyle=css(boosted?PAD:pal.line,0.55+0.3*Math.random());
-  cx.beginPath();cx.moveTo(-w*0.12,h*0.25);cx.lineTo(0,h*(0.25+0.5*fl*(0.8+0.4*Math.random())));cx.lineTo(w*0.12,h*0.25);cx.closePath();cx.fill();
-  // body
+  // flame: smooth flicker (no per-frame randomness)
+  const boosted=G.boost>=0.5,fl=boosted?1+G.bm*0.6:0.6,fk=0.85+0.1*Math.sin(t*31)+0.05*Math.sin(t*53);
+  cx.fillStyle=css(boosted?PAD:pal.line,0.7);
+  cx.beginPath();cx.moveTo(-w*0.12,h*0.25);cx.lineTo(0,h*(0.25+0.5*fl*fk));cx.lineTo(w*0.12,h*0.25);cx.closePath();cx.fill();
   const glow=boosted;
   cx.beginPath();cx.moveTo(0,-h);cx.lineTo(w/2,h*0.3);cx.lineTo(w*0.12,h*0.12);cx.lineTo(-w*0.12,h*0.12);cx.lineTo(-w/2,h*0.3);cx.closePath();
-  cx.fillStyle=glow?css(mixc([60,25,0],PAD,0.35+0.3*pulse)):css(mixc(pal.bg,pal.line,0.18));cx.fill();
+  cx.fillStyle=glow?css(mixc([60,25,0],PAD,0.45+0.15*pulse)):css(mixc(pal.bg,pal.line,0.18));cx.fill();
   cx.lineWidth=2.5;cx.lineJoin='round';
   const blink=G.inv>0&&Math.floor(G.inv*12)%2===0;
   cx.strokeStyle=blink?'rgba(255,60,60,1)':glow?css(PAD):css(pal.line);cx.stroke();
@@ -738,20 +785,29 @@ function drawShip(pal,pulse){
   cx.restore();
 }
 function drawStreaks(){
-  if(G.bm<0.3)return;
-  const c=pt(0,0,40),R=Math.max(W,H);
-  cx.strokeStyle=css(PAD,Math.min(0.5,0.1*G.bm));cx.lineWidth=2;cx.beginPath();
-  for(let i=0;i<16;i++){const a=Math.random()*TAU,r0=R*rnd(0.18,0.45),r1=r0+R*rnd(0.12,0.3);
-    cx.moveTo(c[0]+Math.cos(a)*r0,c[1]+Math.sin(a)*r0);cx.lineTo(c[0]+Math.cos(a)*r1,c[1]+Math.sin(a)*r1);}
-  cx.stroke();
+  if(G.bm<0.3||G.state!=='play')return;
+  const c=pt(0,0,40),cx0=c[0],cy0=c[1],R=Math.max(W,H),base=Math.min(0.5,0.1*G.bm);
+  cx.lineWidth=2;
+  for(const k of STREAKS){ // streaks fly outward smoothly
+    const r0=R*(0.12+0.55*k.p),r1=r0+R*(0.05+0.22*k.p),ca=Math.cos(k.a),sa=Math.sin(k.a);
+    cx.strokeStyle=css(PAD,base*Math.sin(k.p*Math.PI));cx.beginPath();
+    cx.moveTo(cx0+ca*r0,cy0+sa*r0);cx.lineTo(cx0+ca*r1,cy0+sa*r1);cx.stroke();
+  }
+}
+// background glow: drawn on a small canvas and scaled up (much cheaper than a full-screen gradient)
+const GL=document.createElement('canvas');GL.width=GL.height=128;const glx=GL.getContext('2d');let glowKey='';
+function drawGlow(pal,pulse){
+  const k=css(pal.line,0.14+0.04*pulse);
+  if(k!==glowKey){glowKey=k;glx.clearRect(0,0,128,128);const g=glx.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,k);g.addColorStop(1,css(pal.line,0));glx.fillStyle=g;glx.fillRect(0,0,128,128);}
+  const a=pt(0,0,45),R=Math.max(W,H)*0.55;cx.drawImage(GL,a[0]-R,a[1]-R,2*R,2*R);
 }
 function render(){
   const pal=G.pal,pulse=beatPulse();
   cx.save();
-  if(G.shake>0){const s=G.shake*16;cx.translate(rnd(-s,s),rnd(-s,s));}
+  if(G.shake>0&&G.state==='play'){const s=G.shake*16;cx.translate(rnd(-s,s),rnd(-s,s));}
   cx.fillStyle=css(pal.bg);cx.fillRect(-40,-40,W+80,H+80);
-  const ax=pt(0,0,45),gr=cx.createRadialGradient(ax[0],ax[1],0,ax[0],ax[1],Math.max(W,H)*0.55);
-  gr.addColorStop(0,css(pal.line,0.13+0.07*pulse));gr.addColorStop(1,css(pal.line,0));cx.fillStyle=gr;cx.fillRect(-40,-40,W+80,H+80);
+  drawGlow(pal,pulse);
   drawTunnel(pal,pulse);
   drawWarnings(pal);
   drawPads(pulse);
@@ -766,7 +822,7 @@ function render(){
     cx.beginPath();cx.moveTo(stickX0,stickY0-R*0.35);cx.lineTo(stickX0,stickY0+R*0.35);cx.stroke();
     cx.fillStyle='rgba(255,140,0,0.55)';cx.beginPath();cx.arc(stickX0+dx,stickY0,R*0.32,0,TAU);cx.fill();
   }
-  if(G.flash>0){cx.fillStyle=css(G.flashC,G.flash*0.5);cx.fillRect(0,0,W,H);}
+  if(G.flash>0&&G.state!=='paused'){cx.fillStyle=css(G.flashC,G.flash*0.5);cx.fillRect(0,0,W,H);}
 }
 
 /* ---------- HUD ---------- */
@@ -856,8 +912,9 @@ function frame(now){
   if(G.state==='play'){update(dt);updateHUD();}
   else if(G.state==='menu')attract(dt);
   else if(G.state==='over')attract(dt*0.25);
-  if(G.state!=='paused')updateWorld(dt);
-  render();updateTiltMeter();
+  if(G.state!=='paused'){updateWorld(dt);render();G.pdrawn=false;}
+  else if(!G.pdrawn){render();G.pdrawn=true;}
+  updateTiltMeter();
   requestAnimationFrame(frame);
 }
 refreshMenu();
