@@ -1310,8 +1310,8 @@ function actionTap(){if(state==='play'&&!P.air)ollie()}
 function landS(){let y=P.y,vy=P.vy,s2=P.s,v=P.v,at=P.airT;for(let t=0;t<3;t+=1/30){at+=1/30;vy-=G/30*(!P.rampAir&&at>0.3?1.6:1);if(at>0.25&&v>38)v=Math.max(38,v-45/30);y+=vy/30;s2+=v/30;const g=groundAt(s2,0);if(g.has&&y<=g.y)return s2}return s2}
 function airTimeLeft(){let y=P.y,vy=P.vy,s2=P.s,v=P.v,at=P.airT;for(let t=0;t<3;t+=1/60){at+=1/60;vy-=G/60*(!P.rampAir&&at>0.3?1.6:1);if(at>0.25&&v>38)v=Math.max(38,v-45/60);y+=vy/60;s2+=v/60;const g=groundAt(s2,P.x);if(g.has&&y<=g.y)return t;if(y<cyAt(s2)-16)return 3}return 3}
 function requestFlip(dir){
-  if(P.flipQ.length>=3)return;
-  if(P.flipT<0){P.flipT=0;P.flipDir=dir;sound.tone('triangle',300,700,0.25,0.08)}else P.flipQ.push(dir);
+  if(P.flipT<0){P.flipT=0;P.flipDir=dir;sound.tone('triangle',300,700,0.25,0.08)}
+  else if(P.flipQ.length===0&&P.flipT>FLIP_D*0.65)P.flipQ.push(dir);
 }
 addEventListener('keydown',e=>{
   const k=e.code;
@@ -1325,17 +1325,24 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{const k=e.code;if(['ArrowLeft','KeyA'].includes(k))inp.l=false;else if(['ArrowRight','KeyD'].includes(k))inp.r=false});
 canvas.addEventListener('pointerdown',e=>{
   if(state!=='play')return;e.preventDefault();
-  if(inp.steerId===null){const now=performance.now();Object.assign(inp,{steerId:e.pointerId,ox:e.clientX,oy:e.clientY,t0:now,sy:e.clientY,st:now,moved:0,baseX:P.x,tgt:P.x})}
+  if(inp.steerId===null){const now=performance.now();Object.assign(inp,{steerId:e.pointerId,ox:e.clientX,oy:e.clientY,t0:now,sy:e.clientY,st:now,moved:0,baseX:P.x,tgt:P.x,fired:0,ext:e.clientY,lastMove:now})}
   else action(); // a second finger tap also jumps / flips
   try{canvas.setPointerCapture(e.pointerId)}catch(_){}
 });
 canvas.addEventListener('pointermove',e=>{if(e.pointerId!==inp.steerId)return;
   const now=performance.now();inp.moved=Math.max(inp.moved,Math.hypot(e.clientX-inp.ox,e.clientY-inp.oy));
   // swipe up = jump / flip (re-armable within one touch)
-  if(now-inp.st>320){inp.sy=e.clientY;inp.st=now}
-  const dy=e.clientY-inp.sy;
-  if(dy<-36){actionUp();inp.sy=e.clientY;inp.st=now;inp.moved=99}
-  else if(dy>36){actionDown();inp.sy=e.clientY;inp.st=now;inp.moved=99}
+  if(inp.fired){ // re-arm only after the finger reverses direction by 24px or pauses
+    if(inp.fired<0){inp.ext=Math.min(inp.ext,e.clientY);if(e.clientY-inp.ext>24)inp.fired=0}
+    else{inp.ext=Math.max(inp.ext,e.clientY);if(inp.ext-e.clientY>24)inp.fired=0}
+    if(inp.fired&&now-inp.lastMove>140)inp.fired=0;
+    if(!inp.fired){inp.sy=e.clientY;inp.st=now}}
+  else{
+    if(now-inp.st>220){inp.sy=e.clientY;inp.st=now}
+    const dy=e.clientY-inp.sy;
+    if(dy<-44){actionUp();inp.fired=-1;inp.ext=e.clientY;inp.moved=99}
+    else if(dy>44){actionDown();inp.fired=1;inp.ext=e.clientY;inp.moved=99}}
+  inp.lastMove=now;
   const c=samp(P.s),xm=c.k===K_LEDGE?c.F-0.25:c.k===K_GAP?4:c.F+WALL_X-0.05,gain=(2*(c.k===K_LEDGE?c.F:c.F+WALL_X))/Math.max(220,innerWidth*0.6);
   let t=inp.baseX+(e.clientX-inp.ox)*gain;if(t>xm){inp.baseX-=t-xm;t=xm}else if(t<-xm){inp.baseX+=-xm-t;t=-xm}inp.tgt=t});
 const endPtr=e=>{if(e.pointerId!==inp.steerId)return;
