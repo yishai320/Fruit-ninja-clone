@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Version numbers come from the GitHub build counter, so every build is a newer version automatically.
+def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'io.github.yishai320.tunnelboost'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.yishai320.tunnelboost'
+        minSdk 24
+        targetSdk 36
+        versionCode runNo + 0
+        versionName "1.${runNo}"
+    }
+
+    signingConfigs {
+        // Fixed key for the installable APK shared directly (not the private Google Play upload key).
+        sideload {
+            storeFile file('sideload.p12')
+            storePassword 'sideload'
+            keyAlias 'sideload'
+            keyPassword 'sideload'
+            storeType 'pkcs12'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        sideload {
+            initWith release
+            signingConfig signingConfigs.sideload
+            matchingFallbacks = ['release']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
