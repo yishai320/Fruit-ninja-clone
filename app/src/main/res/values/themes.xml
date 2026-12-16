@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="room">#1d3fa8</color>
+    <color name="icon_bg">#1d3fa8</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/room</item>
+        <item name="android:statusBarColor">@color/room</item>
+        <item name="android:navigationBarColor">@color/room</item>
+    </style>
+</resources>
